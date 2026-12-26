@@ -11,6 +11,10 @@ Live site (GitHub Pages): https://deccanavigator.github.io/decca-4c-3d/
 
 Each page runs in any modern browser with WebGL. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Layers (masts, guys, ground system, buildings, fence, labels), terrain relief scale and preset views are in the left panel.
 
+## Related
+
+- [**Decca Navigator Mk 12 emulator**](https://deccanavigator.github.io/decca-mk12-emulator/): a virtual Mk 12 receiver with decometers and lane identification, set on the 4C (Spanish) chain off the Galician coast ([source](https://github.com/deccanavigator/decca-mk12-emulator)).
+
 ## How the models were built
 
 - **Positions** of masts, guy anchors, huts, buildings and the fence were measured on georeferenced orthophotos: the 1980-86 Interministerial flight (Xunta de Galicia) for San Xoán de Río, and frames of the 1968 Series C flight for Manzaneda, registered on modern imagery.
