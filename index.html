@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decca 4C chain in 3D</title>
+<style>
+:root{--bg:#0b1016;--fg:#e9eef3;--mut:#9fb0bf;--line:#263341;--acc:#ffb000}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:48px 20px 64px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+.lead{color:var(--mut);margin:0 0 32px;max-width:640px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+a.card{display:block;text-decoration:none;color:inherit;background:#121a23;border:1px solid var(--line);border-radius:12px;padding:20px;transition:border-color .15s}
+a.card:hover,a.card:focus-visible{border-color:var(--acc);outline:none}
+.card h2{margin:0 0 6px;font-size:19px}
+.card p{margin:0;color:#c9d3dc;font-size:14.5px}
+.card .go{display:inline-block;margin-top:14px;color:var(--acc);font-weight:600;font-size:14px}
+footer{margin-top:40px;color:var(--mut);font-size:13px}
+footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Decca 4C chain in 3D</h1>
+  <p class="lead">Interactive 3D models of the master station of the Decca Navigator 4C (Spanish) chain in Ourense, Galicia, built from historical aerial photos, period photos and the 1963 design article. Real terrain at true scale.</p>
+  <div class="cards">
+    <a class="card" href="san-xoan/">
+      <h2>San Xoán de Río</h2>
+      <p>The master station in service from 1969 to 1995: 110 m lattice main mast, three 55 m masts with the standby aerial, ground system, buildings and fence.</p>
+      <span class="go">Open model →</span>
+    </a>
+    <a class="card" href="manzaneda/">
+      <h2>Cabeza de Manzaneda</h2>
+      <p>Reconstruction of the earlier, abandoned summit site from the guy anchors visible in 1968, and the story of the 1964 blizzard that killed Decca engineer David Smy.</p>
+      <span class="go">Open model →</span>
+    </a>
+  </div>
+  <footer>Imagery and elevation: PNOA and MDT05 © IGN (CC BY 4.0), Xunta de Galicia, CECAF. Code under the MIT licence. <a href="https://github.com/deccanavigator/decca-4c-3d">Source on GitHub</a>.</footer>
+</main>
+</body>
+</html>

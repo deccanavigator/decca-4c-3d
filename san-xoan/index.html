@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decca station at San Xoán de Río in 3D</title>
+<style>
+:root{--bg:#0b1016;--fg:#e9eef3;--mut:#9fb0bf;--line:#263341;--acc:#ffb000}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none}
+.lb{position:absolute;transform:translate(-50%,-100%);white-space:normal;max-width:120px;width:max-content;text-align:center;line-height:1.2;font-size:11px;padding:2px 6px;border-radius:4px;background:rgba(8,12,17,.8);border:1px solid rgba(255,255,255,.16);color:#f3f6f9}
+.lb::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:rgba(255,255,255,.5)}
+.lb.h{border-color:rgba(255,176,0,.6)}
+#panel{position:fixed;top:12px;left:12px;width:300px;max-height:calc(100% - 24px);overflow:auto;background:rgba(12,18,25,.9);border:1px solid var(--line);border-radius:10px;padding:12px 14px;backdrop-filter:blur(6px)}
+#panel h1{font-size:17px;margin:0 0 2px;line-height:1.25}
+#panel .sub{color:var(--mut);font-size:12.5px;margin:0 0 8px}
+#panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:12px 0 4px;font-weight:600}
+label.ck{display:flex;align-items:center;gap:9px;min-height:30px;cursor:pointer;font-size:14px}
+label.ck input{width:17px;height:17px;margin:0}
+.sw{width:12px;height:12px;border-radius:2px;flex:none}
+.seg{display:flex;gap:6px}
+.seg button,.btns button{flex:1;min-height:34px;border:1px solid var(--line);background:#131c26;color:var(--fg);border-radius:6px;cursor:pointer;font:inherit;font-size:13px;padding:3px 6px}
+.seg button[aria-pressed=true]{border-color:var(--acc);background:#2a2412}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#info{position:fixed;right:12px;bottom:12px;width:340px;max-height:calc(100% - 24px);overflow:auto;background:rgba(12,18,25,.9);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13.5px;backdrop-filter:blur(6px)}
+#info h3{margin:0 0 6px;font-size:14.5px}
+#info p{margin:6px 0;color:#d3dce5}
+.note{color:var(--mut);font-size:12px}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:14px;pointer-events:none}
+#tgl{display:none}
+@media (max-width:760px){
+  #panel{width:auto;right:12px;max-height:50%}
+  #info{left:12px;right:12px;width:auto;max-height:28%}
+  #panel.closed .body{display:none}
+  #tgl{display:inline-block;float:right;border:1px solid var(--line);background:#131c26;color:var(--fg);border-radius:6px;min-height:30px;padding:0 10px;font:inherit;font-size:13px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="load">Loading terrain and aerial photos…</div>
+
+<aside id="panel">
+  <button id="tgl" type="button">Options</button>
+  <h1>Decca station at San Xoán de Río</h1>
+  <p class="sub">Master station of the Decca 4C (Spanish) chain, 1969–1995. Real terrain with the aerial photo draped over it. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom.</p>
+  <div class="body">
+    <h2>Period</h2>
+    <div class="seg" id="epoca">
+      <button type="button" data-e="1980" aria-pressed="true">1980-86, in service</button>
+      <button type="button" data-e="hoy" aria-pressed="false">Today</button>
+    </div>
+    <h2>Layers</h2>
+    <label class="ck"><input type="checkbox" id="o_main" checked><span class="sw" style="background:#e8642c"></span>110 m main mast</label>
+    <label class="ck"><input type="checkbox" id="o_gnd" checked><span class="sw" style="background:#c98a3c"></span>Ground system (88 radials)</label>
+    <label class="ck"><input type="checkbox" id="o_sec" checked><span class="sw" style="background:#f1efe9"></span>55 m masts and standby aerial</label>
+    <label class="ck"><input type="checkbox" id="o_guy" checked><span class="sw" style="background:#9aa6b2"></span>Guy wires and anchors (mechanical and top-loading)</label>
+    <label class="ck"><input type="checkbox" id="o_bld" checked><span class="sw" style="background:#d7d2c4"></span>Buildings and huts</label>
+    <label class="ck"><input type="checkbox" id="o_fen" checked><span class="sw" style="background:#f0eee8"></span>Perimeter fence</label>
+    <label class="ck"><input type="checkbox" id="o_lab" checked><span class="sw" style="background:#fff"></span>Labels</label>
+    <h2>Terrain relief</h2>
+    <div class="seg" id="relieve"><button type="button" data-r="1">True (DEM)</button><button type="button" data-r="0.5">Softened ×½</button><button type="button" data-r="0">Flat</button></div>
+    <h2>Views</h2>
+    <div class="btns">
+      <button type="button" data-v="all">Whole site</button>
+      <button type="button" data-v="ground">At ground level</button>
+      <button type="button" data-v="main">Main mast</button>
+      <button type="button" data-v="res">Standby aerial</button>
+      <button type="button" data-v="bld">Buildings</button>
+      <button type="button" data-v="top">From above</button>
+    </div>
+  </div>
+</aside>
+
+<div id="info">
+  <h3>What you are looking at</h3>
+  <p><b>Main mast</b> (110 m): triangular lattice in red and white sections, standing on a point on its base insulator inside a walled pen next to the aerial tuning hut. It has 3 lines of mechanical guys, 6 top-loading guys and 88 ground radials of 90 m. Its position and the guy bearings are measured from the anchors visible in the 1980-86 aerial photo.</p>
+  <p><b>Three 55 m masts in a line</b>, about 92 m apart, that carried the standby aerial: a wire strung from tip to tip. They are tubular, in red and white sections, end in a white finial with a small arrow-shaped triangle, and have 3 lines of guys with 2 anchors each (at about 20 and 35 m), measured on the photo. The middle one, 58 m from the main mast, has its tuning hut beside it, where the feed would have come down.</p>
+  <p><b>Buildings</b> to the north-east: the control and transmitter building (brick, flat roof, porch and roller blinds) and the staff housing, a long brick building with pink hipped roofs. Footprint and orientation measured on the orthophoto; appearance from period photos.</p>
+  <p><b>Fence</b> of white concrete posts and wire around the whole site, with the gate where the access track comes in.</p>
+  <p class="note">Based on the 1980-86 Interministerial flight orthophoto (Xunta de Galicia) for positions, photos of the station in service, the 2023 PNOA orthophoto as ground image, the IGN 5 m digital elevation model, and the 1963 article in <i>Revista de Obras Públicas</i>. Approximate: the heights at which the 55 m masts were guyed, exactly how the standby aerial feed came down, building heights, and the exact fence line, which follows the site boundary visible on the orthophoto.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+const T=await (await fetch('terrain.json')).json();
+const NG=T.n, HALF=T.half, STEP=2*HALF/(NG-1);
+const DZ=new Float32Array(T.dz.map(v=>v/10));
+const RH={'#r1':1,'#r0':0};let EX=(location.hash in RH)?RH[location.hash]:0.5;
+// terrain height (m, relative to the foot of the main mast) at local E,N coordinates
+function hAt(e,n){
+  const fx=(e+HALF)/STEP, fy=(HALF-n)/STEP;
+  const x0=Math.max(0,Math.min(NG-2,Math.floor(fx))), y0=Math.max(0,Math.min(NG-2,Math.floor(fy)));
+  const tx=Math.min(1,Math.max(0,fx-x0)), ty=Math.min(1,Math.max(0,fy-y0));
+  const a=DZ[y0*NG+x0],b=DZ[y0*NG+x0+1],c=DZ[(y0+1)*NG+x0],d=DZ[(y0+1)*NG+x0+1];
+  return ((a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty)*EX;
+}
+const V=(e,n,y=0)=>new THREE.Vector3(e,hAt(e,n)+y,-n);
+
+// ---------- scene
+const cv=$('c');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xaec3d4); scene.fog=new THREE.Fog(0xaec3d4,1400,4200);
+const cam=new THREE.PerspectiveCamera(45,1,0.3,8000);
+const ctl=new THREE.OrbitControls(cam,cv); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*0.49; ctl.screenSpacePanning=false;
+scene.add(new THREE.HemisphereLight(0xe8f2ff,0x3a3424,0.9));
+const sun=new THREE.DirectionalLight(0xfff4e0,0.8); sun.position.set(-300,350,200); scene.add(sun);
+const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:.05},o));
+const line=(pts,mat)=>new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat);
+const G={};['main','guy','gnd','sec','bld','fen'].forEach(k=>{G[k]=new THREE.Group();scene.add(G[k]);});
+const lab=[]; // [text, fn()->Vector3, group, highlighted]
+
+// ---------- terrain
+const tl=new THREE.TextureLoader();
+const t23=tl.load('t2023.jpg'); const tex={'1980':t23,'hoy':t23};
+[t23].forEach(t=>{t.anisotropy=R.capabilities.getMaxAnisotropy();t.encoding=THREE.sRGBEncoding;});
+R.outputEncoding=THREE.sRGBEncoding;
+const tg=new THREE.BufferGeometry();
+const pos=new Float32Array(NG*NG*3), uv=new Float32Array(NG*NG*2), idx=[];
+for(let i=0;i<NG;i++)for(let j=0;j<NG;j++){const k=i*NG+j,e=-HALF+j*STEP,n=HALF-i*STEP;pos[k*3]=e;pos[k*3+2]=-n;uv[k*2]=(e+HALF)/(2*HALF);uv[k*2+1]=(n+HALF)/(2*HALF);}
+for(let i=0;i<NG-1;i++)for(let j=0;j<NG-1;j++){const a=i*NG+j,b=a+1,c=a+NG,d=c+1;idx.push(a,c,b,b,c,d);}
+tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setAttribute('uv',new THREE.BufferAttribute(uv,2));tg.setIndex(idx);
+const terr=new THREE.Mesh(tg,new THREE.MeshBasicMaterial({map:tex['1980']}));
+scene.add(terr);
+function setTerrain(){for(let k=0;k<NG*NG;k++)pos[k*3+1]=DZ[k]*EX;tg.attributes.position.needsUpdate=true;tg.computeVertexNormals();}
+setTerrain();
+// surroundings (2.4 km, 25 m DEM and reduced orthophoto), dropped slightly inside the detailed area
+{const O=await (await fetch('outer.json')).json();const n=O.n,hf=O.half,st=2*hf/(n-1);const og=new THREE.BufferGeometry();
+ const op=new Float32Array(n*n*3),ou=new Float32Array(n*n*2),oi=[];
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const k=i*n+j,e=-hf+j*st,nn=hf-i*st;const inner=Math.abs(e)<HALF-5&&Math.abs(nn)<HALF-5;
+   op[k*3]=e;op[k*3+1]=O.dz[k]/10*EX-(inner?6:0.3);op[k*3+2]=-nn;ou[k*2]=(e+hf)/(2*hf);ou[k*2+1]=(nn+hf)/(2*hf);}
+ for(let i=0;i<n-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+1,c=a+n,d=c+1;oi.push(a,c,b,b,c,d);}
+ og.setAttribute('position',new THREE.BufferAttribute(op,3));og.setAttribute('uv',new THREE.BufferAttribute(ou,2));og.setIndex(oi);og.computeVertexNormals();
+ const tb=tl.load('tbig.jpg');tb.encoding=THREE.sRGBEncoding;tb.anisotropy=R.capabilities.getMaxAnisotropy();
+ scene.add(new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:tb})));}
+// outer skirt
+const skirt=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),std(0x4c5a3c,{roughness:1}));
+skirt.rotation.x=-Math.PI/2; skirt.position.y=-170; scene.add(skirt);
+
+// ---------- modelling helpers
+function box(e,n,w,l,h,bearing,mat,y0=0){ // w: width (across the axis), l: length (along the axis), bearing of the axis
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mat);
+  m.position.copy(V(e,n,y0+h/2)); m.rotation.y=-bearing*Math.PI/180; return m;
+}
+function hip(e,n,w,l,h,bearing,mat,y0){
+  const g=new THREE.ConeGeometry(Math.SQRT1_2,1,4,1); g.rotateY(Math.PI/4);
+  const m=new THREE.Mesh(g,mat); m.scale.set(w*1.04,h,l*1.04); m.position.copy(V(e,n,y0+h/2)); m.rotation.y=-bearing*Math.PI/180; return m;
+}
+function walls(e,n,w,l,h,bearing,mat,t=0.3){
+  const g=new THREE.Group(); const b=bearing*Math.PI/180, ax=[Math.sin(b),Math.cos(b)], px=[Math.cos(b),-Math.sin(b)];
+  [[0,l/2,w,t],[0,-l/2,w,t],[w/2,0,t,l],[-w/2,0,t,l]].forEach(([u,v,ww,ll])=>{
+    const ce=e+px[0]*u+ax[0]*v, cn=n+px[1]*u+ax[1]*v; g.add(box(ce,cn,ww,ll,h,bearing,mat));});
+  return g;
+}
+const at=(e,n,b,u,v)=>{const r=b*Math.PI/180;return [e+Math.cos(r)*u+Math.sin(r)*v, n-Math.sin(r)*u+Math.cos(r)*v];}; // u: to the right of the axis, v: along it
+const insMat=std(0x6b3d24,{roughness:.4}), anchorMat=std(0x8f8d86), conc=std(0xbab6ad), white=std(0xe9e6dc), roofMat=std(0x6f6a62), roofRed=std(0x8a4a3a), wallMat=std(0xd8d3c6);
+function insulator(a,b,f,len=1.4,r=0.16){const p=a.clone().lerp(b,f);const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),insMat);c.position.copy(p);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return c;}
+function rod(a,b,r,mat){const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,a.distanceTo(b),6),mat);c.position.copy(a.clone().add(b).multiplyScalar(.5));c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return c;}
+function anchor(e,n,g){const m=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.8,1.4),anchorMat);m.position.copy(V(e,n,0.3));g.add(m);}
+const dir=(b)=>[Math.sin(b*Math.PI/180),Math.cos(b*Math.PI/180)];
+function mast(e,n,H,r0,r1,g,bands,tri){ // even band count: the top band is white
+  const z0=hAt(e,n)+1.8;
+  for(let i=0;i<bands;i++){const a=z0+(H-1.8)*i/bands,b=z0+(H-1.8)*(i+1)/bands;const ra=r0+(r1-r0)*i/bands,rb=r0+(r1-r0)*(i+1)/bands;
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(rb,ra,b-a,12),std(i%2?0xf1efe9:0xe8642c,{roughness:.6}));m.position.set(e,(a+b)/2,-n);g.add(m);}
+  const ins=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.36,0.8,16),insMat);ins.position.copy(V(e,n,1.4));g.add(ins);
+  const pl=new THREE.Mesh(new THREE.BoxGeometry(1.4,1,1.4),conc);pl.position.copy(V(e,n,0.5));g.add(pl);
+  const zt=z0+H-1.8;
+  if(tri!==undefined){ // tip: white finial and small arrow-shaped triangle
+    const bm=std(0xf6f4ee,{roughness:.5});const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,1.4,10),bm);cap.position.set(e,zt+0.5,-n);g.add(cap);
+    const a=tri*Math.PI/180,ux=Math.sin(a),uz=-Math.cos(a),c=new THREE.Vector3(e,zt,-n);
+    const A=c.clone().add(new THREE.Vector3(0,2.3,0)),L=c.clone().add(new THREE.Vector3(-ux*0.9,1.2,-uz*0.9)),Rr=c.clone().add(new THREE.Vector3(ux*0.9,1.2,uz*0.9)),S=c.clone().add(new THREE.Vector3(0,2.4,0));
+    [[A,L],[A,Rr],[L,Rr],[c.clone().add(new THREE.Vector3(0,1.2,0)),S]].forEach(([p,q])=>g.add(rod(p,q,0.06,bm)));
+  }
+  const bl=new THREE.Mesh(new THREE.SphereGeometry(0.4,10,8),new THREE.MeshBasicMaterial({color:0xff2a2a}));bl.position.set(e,zt+(tri!==undefined?2.7:0.45),-n);g.add(bl);
+  return z0;
+}
+
+// ---------- main mast (centre measured from the 1980-86 anchors)
+const M0=[0.5,-2.3], MECH=[30.5,150.5,270.5], H=110;
+// triangular lattice mast in red and white sections, standing on a point on the base insulator
+function lattice(e,n,H,w,bands,g,legB){
+  const zg=hAt(e,n), z0=zg+1.8, zt=z0+H-1.8, Rr=w/Math.sqrt(3), st=1.3, TP=3;
+  const ins=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.36,0.8,16),insMat);ins.position.set(e,zg+1.4,-n);g.add(ins);
+  const pl=new THREE.Mesh(new THREE.BoxGeometry(1.6,1,1.6),conc);pl.position.set(e,zg+0.5,-n);g.add(pl);
+  const leg=(k,z)=>{const r=z<z0+TP?Rr*(z-z0)/TP:Rr;const a=(legB+k*120)*Math.PI/180;return new THREE.Vector3(e+Math.sin(a)*r,z,-n-Math.cos(a)*r);};
+  const segs=[];const lv=[z0];for(let z=z0+st;z<zt-0.01;z+=st)lv.push(z);lv.push(zt);
+  for(let i=0;i<lv.length-1;i++){const za=lv[i],zb2=lv[i+1];
+    for(let k=0;k<3;k++){segs.push([leg(k,za),leg(k,zb2),0.075]);segs.push([leg(k,zb2),leg((k+1)%3,zb2),0.035]);segs.push([leg(k,za),leg((k+1)%3,zb2),0.035]);}}
+  const geo=new THREE.CylinderGeometry(1,1,1,5);geo.translate(0,0.5,0);
+  const im=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:.6,metalness:.2}),segs.length);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),col=new THREE.Color(),Y=new THREE.Vector3(0,1,0);
+  segs.forEach(([a,b,r],i)=>{const d=b.clone().sub(a);const L=d.length();q.setFromUnitVectors(Y,d.normalize());sc.set(r,L,r);m4.compose(a,q,sc);im.setMatrixAt(i,m4);
+    const zm=(a.y+b.y)/2;const bi=Math.min(bands-1,Math.floor((zm-z0)/(H-1.8)*bands));col.set(bi%2?0xf4f2ec:0xd9452b);im.setColorAt(i,col);});
+  g.add(im);
+  // obstruction lights: top pair at the tip and lower pair at mid-height (~59 m, per the 1963 drawing)
+  const lm=new THREE.MeshBasicMaterial({color:0xff2a2a});
+  [[zt+0.45,0.45],[zg+59,0.4]].forEach(([y,r])=>[-1,1].forEach(sd=>{const a=(legB+90)*Math.PI/180;const b=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),lm);b.position.set(e+Math.sin(a)*sd*(Rr+0.35),y,-n-Math.cos(a)*sd*(Rr+0.35));g.add(b);}));
+  return z0;
+}
+const zb=lattice(M0[0],M0[1],H,1.4,12,G.main,30.5);
+const top=new THREE.Vector3(M0[0],zb+H-1.8,-M0[1]);
+const gMat=new THREE.LineBasicMaterial({color:0x5f6b77}), radMat=new THREE.LineBasicMaterial({color:0xb7741f}), halMat=new THREE.LineBasicMaterial({color:0x7d858c,transparent:true,opacity:.7});
+MECH.forEach(b=>{const [dx,dy]=dir(b);[[24,20],[48,40],[72,60],[96,80]].forEach(([h,d])=>{
+  const A=new THREE.Vector3(M0[0],zb+h-1.8,-M0[1]), E=V(M0[0]+dx*d,M0[1]+dy*d,0.6);
+  G.guy.add(line([A,E],gMat)); [0.06,0.36,0.66].forEach(f=>G.guy.add(insulator(A,E,f)));
+  anchor(M0[0]+dx*d,M0[1]+dy*d,G.guy);});});
+const RB=[];MECH.forEach((b,i)=>{const sp=((MECH[(i+1)%3]-b)+360)%360;RB.push(b+sp/3,b+2*sp/3);});
+RB.forEach(b=>{const [dx,dy]=dir(b);const E=V(M0[0]+dx*90,M0[1]+dy*90,0.6);const L=top.distanceTo(E);
+  const Tt=top.clone().lerp(E,50/L), Mm=top.clone().lerp(E,65/L);
+  G.guy.add(line([top,Tt,Mm],radMat)); G.guy.add(line([Mm,E],halMat)); G.guy.add(insulator(top,E,65/L,1.6,0.22));
+  const N=new THREE.Vector3(M0[0]+dx*0.9,zb+45,-(M0[1]+dy*0.9)); G.guy.add(line([Tt,N],radMat));
+  anchor(M0[0]+dx*90,M0[1]+dy*90,G.guy);});
+// ground system: 88 radials following the terrain
+{const pts=[];for(let i=0;i<88;i++){const [dx,dy]=dir(i*360/88);for(let s=0;s<9;s++){const r0=s*10,r1=(s+1)*10;pts.push(V(M0[0]+dx*r0,M0[1]+dy*r0,0.12),V(M0[0]+dx*r1,M0[1]+dy*r1,0.12));}}
+ G.gnd.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xd8902f,transparent:true,opacity:.8})));}
+// main mast hut: roofed block to the NNW and walled pen with the mast inside
+const AX=333;
+{const [ce,cn]=at(M0[0],M0[1],AX,0,0.5);G.bld.add(walls(ce,cn,7.6,6.4,2.4,AX,wallMat));
+ const [be,bn]=at(M0[0],M0[1],AX,0.4,6.2);G.bld.add(box(be,bn,6.8,6.6,4.2,AX,wallMat));G.bld.add(box(be,bn,7.2,7,0.3,AX,roofMat,4.2));
+ const lead=[new THREE.Vector3(be,hAt(be,bn)+3,-bn),new THREE.Vector3(M0[0],zb+0.8,-M0[1])];G.main.add(line(lead,new THREE.LineBasicMaterial({color:0xffd34d})));
+ lab.push(['Tuning hut of the main mast',()=>V(be,bn,4.6),'bld']);}
+lab.push(['Main mast, 110 m',()=>top.clone().setY(top.y*0.72+0.28*zb),'main',1]);
+lab.push(['Ground system: 88 radials of 90 m',()=>V(M0[0]-55,M0[1]-60,0.5),'gnd']);
+
+// ---------- 55 m masts and standby aerial: three in a line, 92 m apart
+// positions and guys measured from the anchors in the 1980-86 photo (2 per line, at ~20 and ~35 m)
+const SEC=[['west',-107.8,2.8,[0.3,119.6,240.8],[[20.3,35.4],[19.9,33.2],[18.2,33.1]]],
+           ['middle',-27.8,49.0,[91.6,209.9,330.3],[[19.3,32.9],[19.7,34.8],[21.2,35.7]]],
+           ['east',50.8,95.0,[61.7,178.1,301.8],[[20.2,34.3],[20.2,35.3],[18.8,37.1]]]], HS=55, LINEB=59.8;
+const tops=[];
+SEC.forEach(([nm,e,n,gb,gd])=>{
+  const z=mast(e,n,HS,0.22,0.16,G.sec,8,LINEB+90); const tp=new THREE.Vector3(e,z+HS-1.8,-n); tops.push(tp);
+  gb.forEach((b,k)=>{const [dx,dy]=dir(b);[[27,gd[k][0]],[50,gd[k][1]]].forEach(([h,d])=>{const A=new THREE.Vector3(e,z+h-1.8,-n),E=V(e+dx*d,n+dy*d,0.5);
+    G.guy.add(line([A,E],gMat));G.guy.add(insulator(A,E,0.08,1.1,0.13));G.guy.add(insulator(A,E,0.5,1.1,0.13));anchor(e+dx*d,n+dy*d,G.guy);});});
+  lab.push([`${nm[0].toUpperCase()+nm.slice(1)} mast, 55 m`,()=>tp.clone().add(new THREE.Vector3(0,4,0)),'sec',1]);
+});
+// standby aerial: wire from end to end over the middle mast, with a downlead to the middle mast's hut
+{const wMat=new THREE.LineBasicMaterial({color:0xe0a050});
+ const T=tops.map(t=>t.clone().add(new THREE.Vector3(0,-0.5,0)));
+ for(let i=0;i<2;i++){const a=T[i],b=T[i+1];const L=a.distanceTo(b);G.sec.add(line([a,b],wMat));G.sec.add(insulator(a,b,2/L,1.2,0.15));G.sec.add(insulator(b,a,2/L,1.2,0.15));}
+ const [e,n]=[SEC[1][1],SEC[1][2]];const [be,bn]=at(e,n,330,0,-1.4);
+ const off=new THREE.Vector3(1.6,0,0);G.sec.add(line([T[1].clone().add(off),new THREE.Vector3(e+1.6,hAt(e,n)+4,-n),V(be,bn,3.5)],wMat));
+ lab.push(['Standby aerial: wire between the three masts',()=>T[0].clone().lerp(T[2],0.28).add(new THREE.Vector3(0,3,0)),'sec']);}
+// middle mast hut: roofed block next to the mast foot
+{const [be,bn]=at(-27.8,49.0,330,0,-5.6);G.bld.add(box(be,bn,6.4,8.6,3.6,330,wallMat));G.bld.add(box(be,bn,6.8,9,0.3,330,std(0xe7e9e4),3.6));
+ lab.push(['Tuning hut of the standby aerial',()=>V(be,bn,4.5),'bld']);}
+
+// ---------- station buildings (from period photos)
+const whiteW=std(0xf1eee6), pinkR=std(0xc27f78,{roughness:.7}), brick=std(0xa5573c,{roughness:.9}), stone=std(0x9b958b), fascia=std(0x8d9297), blind=std(0xeadfc6), glassD=std(0x3b4048);
+function windows(e,n,w,l,b,y0,y1,count,side,mat){ // windows on one long side (side=±1)
+  for(let k=0;k<count;k++){const v=-l/2+l*(k+0.5)/count;const [we,wn]=at(e,n,b,side*(w/2+0.04),v);G.bld.add(box(we,wn,0.1,Math.min(2.2,l/count*0.55),y1-y0,b,mat,y0));}
+}
+// control and transmitter building: footprint and orientation measured on the orthophoto (16 × 21 m, NNW-SSE axis)
+{const [e,n,w,l,b]=[158.7,91.4,16,21,338];
+ G.bld.add(box(e,n,w,l,0.6,b,stone)); G.bld.add(box(e,n,w,l,3.6,b,brick,0.6)); G.bld.add(box(e,n,w+0.5,l+0.5,0.5,b,fascia,4.2));
+ windows(e,n,w,l-5,b,1.3,3.2,4,1,blind); windows(e,n,w,l-5,b,1.3,3.2,4,-1,blind);
+ const [pe,pn]=at(e,n,b,0,-l/2-2.2);G.bld.add(box(pe,pn,w*0.5,4.4,0.25,b,fascia,3.4));
+ [[-w*0.22,-l/2-4.2],[w*0.22,-l/2-4.2]].forEach(([u,v])=>{const [qe,qn]=at(e,n,b,u,v);G.bld.add(box(qe,qn,0.3,0.3,3.4,b,fascia));});
+ lab.push(['Control and transmitter building',()=>V(e,n,8),'bld',1]);}
+// staff housing: long brick building with pink hipped roofs in three blocks (10 × 45 m, measured on the orthophoto)
+{const [e,n,b,w,L]=[194,106.7,157,10,45];
+ [[-15,15,4.4,2.4],[0,15,6,3],[15,15,4.4,2.4]].forEach(([v,l,h,rh])=>{const [ce,cn]=at(e,n,b,0,v);
+   G.bld.add(box(ce,cn,w,l,0.5,b,stone)); G.bld.add(box(ce,cn,w,l,h-0.5,b,brick,0.5)); G.bld.add(hip(ce,cn,w+0.6,l+0.6,rh,b,pinkR,h));});
+ // windows in one row along the whole building, same height in all three blocks
+ for(let k=0;k<12;k++){const v=-L/2+L*(k+0.5)/12;[1,-1].forEach(sd=>{const [we,wn]=at(e,n,b,sd*(w/2+0.04),v);G.bld.add(box(we,wn,0.1,1.4,1.5,b,blind,1.4));});}
+ lab.push(['Staff housing',()=>V(e,n,11),'bld',1]);}
+// other structures: small store
+[[124.5,57.5,8,10,3.6,10]].forEach(([e,n,w,l,h,b])=>{G.bld.add(box(e,n,w,l,h,b,whiteW));G.bld.add(box(e,n,w+0.4,l+0.4,0.25,b,std(0xd8d6d0),h));});
+
+// ---------- perimeter fence: white concrete posts every 3 m with wires; gate where the track enters
+{const fMat=new THREE.LineBasicMaterial({color:0x8a9096}), postMat=std(0xf0eee8);
+ const PG=[[205.5,19.8],[7.6,-106.9],[-140.2,-43.7],[-173.8,28.4],[144.4,212.8],[211,184.3],[248.7,111.4],[226.5,33.2],[210.5,23]]; // fence line traced on the orthophoto, from gate to gate
+ const postG=new THREE.BoxGeometry(0.16,1.6,0.16); const posts=[];
+ for(let k=0;k<PG.length-1;k++){const a=PG[k],b=PG[k+1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]),N=Math.max(1,Math.round(L/3));const ws=[[],[],[]];
+   for(let i=0;i<=N;i++){const e=a[0]+(b[0]-a[0])*i/N,n=a[1]+(b[1]-a[1])*i/N;ws[0].push(V(e,n,1.5));ws[1].push(V(e,n,1.0));ws[2].push(V(e,n,0.5));if(i<N||k===PG.length-2)posts.push([e,n]);}
+   ws.forEach(p=>G.fen.add(line(p,fMat)));}
+ const im=new THREE.InstancedMesh(postG,postMat,posts.length);const mm=new THREE.Matrix4();
+ posts.forEach(([e,n],i)=>{mm.makeTranslation(e,hAt(e,n)+0.8,-n);im.setMatrixAt(i,mm);});G.fen.add(im);
+ // gate pillars
+ [[205.5,19.8],[210.5,23]].forEach(([e,n])=>{G.fen.add(box(e,n,0.6,0.6,2.2,0,postMat));const c=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.7,4),postMat);c.position.copy(V(e,n,2.55));c.rotation.y=Math.PI/4;G.fen.add(c);});
+ lab.push(['Perimeter fence',()=>V(-70,-66,2),'fen']);
+ lab.push(['Entrance gate',()=>V(208,21.4,3),'fen']);}
+
+// north arrow
+{const g=new THREE.Group();const c=new THREE.Mesh(new THREE.ConeGeometry(4,10,3),new THREE.MeshBasicMaterial({color:0xffffff}));c.rotation.x=-Math.PI/2;g.add(c);
+ g.position.copy(V(-150,150,3));scene.add(g);lab.push(['N',()=>V(-150,150,6),'fen']);G.north=g;}
+
+// ---------- labels
+const ORDER=lab.map((l,i)=>i).sort((a,b)=>(lab[b][3]?1:0)-(lab[a][3]?1:0));
+const lbEls=lab.map(([t,,,h])=>{const d=document.createElement('div');d.className='lb'+(h?' h':'');d.textContent=t;$('labels').appendChild(d);return d;});
+
+// ---------- interface
+let epoca='1980';
+function vis(){
+  const old=epoca==='1980';
+  G.main.visible=old&&$('o_main').checked; G.guy.visible=old&&$('o_guy').checked; G.gnd.visible=old&&$('o_gnd').checked; G.sec.visible=old&&$('o_sec').checked;
+  G.bld.visible=$('o_bld').checked; G.fen.visible=old&&$('o_fen').checked;
+  terr.material.map=tex[epoca]; terr.material.needsUpdate=true; skirt.material.color.set(0x4c5a3c);
+}
+document.querySelectorAll('#epoca button').forEach(b=>b.onclick=()=>{epoca=b.dataset.e;document.querySelectorAll('#epoca button').forEach(x=>x.setAttribute('aria-pressed',x===b));vis();});
+['o_main','o_guy','o_gnd','o_sec','o_bld','o_fen','o_lab'].forEach(id=>$(id).addEventListener('change',vis));
+document.querySelectorAll('#relieve button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.r===EX);b.onclick=()=>{if(+b.dataset.r===EX)return;location.hash=b.dataset.r==='1'?'r1':b.dataset.r==='0'?'r0':'';location.reload();};});
+$('tgl').onclick=()=>$('panel').classList.toggle('closed');
+if(innerWidth<760){$('panel').classList.add('closed');}
+
+// rebuild everything when the relief scale changes
+const builders=[];
+
+const VIEWS={
+ all:[[-260,230,260],[50,-5,-40]],
+ ground:[[-60,1.7,60],[0,30,0]],
+ main:[[70,40,95],[0,45,0]],
+ res:[[-200,75,40],[-15,22,-50]],
+ bld:[[110,45,-10],[170,0,-100]],
+ top:[[40,620,-36],[40,0,-40]]};
+let tw=null;
+function goView(k){const [p,t]=VIEWS[k];const P=new THREE.Vector3(...p),Tg=new THREE.Vector3(...t);
+  if(k==='ground'){P.y=hAt(-60,-60)+1.7;Tg.y=hAt(0,0)+30;}
+  tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:P,t1:Tg,s:performance.now()};}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
+cam.position.set(...VIEWS.all[0]); ctl.target.set(...VIEWS.all[1]);
+
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',resize); resize(); vis();
+$('load').style.display='none';
+const tmp=new THREE.Vector3();
+function loop(now){
+  if(tw){const k=Math.min(1,(now-tw.s)/1300),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null;}
+  ctl.update();
+  // keep the camera above the terrain
+  const gh=hAt(cam.position.x,-cam.position.z)+1.2; if(cam.position.y<gh)cam.position.y=gh;
+  const d=cam.position.distanceTo(ctl.target);const nn=Math.max(0.2,Math.min(3,d/800));if(Math.abs(nn-cam.near)>0.05){cam.near=nn;cam.updateProjectionMatrix();}
+  const show=$('o_lab').checked, W=innerWidth, Hh=innerHeight;
+  const placed=[];
+  ORDER.forEach(i=>{const [,f,g]=lab[i];const el=lbEls[i];const grp=G[g];if(!show||(grp&&!grp.visible)){el.style.display='none';return;}
+    tmp.copy(f()).project(cam);if(tmp.z>1||Math.abs(tmp.x)>1.02||Math.abs(tmp.y)>1.02){el.style.display='none';return;}
+    const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*Hh-10;el.style.display='block';el.style.left=x+'px';el.style.top=y+'px';
+    const w=el.offsetWidth,h=el.offsetHeight,r=[x-w/2-4,y-h-4,x+w/2+4,y+4];
+    if(placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])){el.style.display='none';return;}
+    placed.push(r);});
+  R.render(scene,cam); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
