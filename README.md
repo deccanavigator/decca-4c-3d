@@ -46,6 +46,7 @@ manzaneda/            Cabeza de Manzaneda model
 - Fernández Casado, E. *Revista de Obras Públicas*, August 1963, pp. 521–528 (Decca chain design, Marconi Española).
 - 1964 accident: Hertford Mercury and Reformer, 4 December 1964; ABC (Madrid), 3 December 1964; Yorkshire Post, 2 December 1964; Evening News (London), Aberdeen Press and Journal, Hartlepool Northern Daily Mail and other British papers, 1–4 December 1964 (Reuter, B.U.P.), via the British Newspaper Archive.
 - Spanish Wikipedia, "Manzaneda (estación de esquí)", for the abandonment of the summit site.
+- Weather in late November 1964: ERA5 reanalysis, Copernicus Climate Change Service (C3S), via Open-Meteo.
 - 3D rendering: [three.js](https://threejs.org/) (MIT).
 
 ## Licence
