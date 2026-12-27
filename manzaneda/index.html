@@ -283,8 +283,8 @@ cam.position.set(...VIEWS.all[0]); ctl.target.set(...VIEWS.all[1]);
 // ---------- on-foot mode: stand on the ground and look around freely
 const WALK=(()=>{
   const W={on:false,yaw:0,pitch:0,keys:{},anim:null,last:0};
-  const bar=document.createElement('div');bar.id='walkbar';bar.hidden=true;
-  bar.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(760px,calc(100% - 24px));background:rgba(12,18,25,.92);border:1px solid #ffb000;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;color:#e9eef3;display:flex;gap:12px;align-items:center;z-index:5';
+  const bar=document.createElement('div');bar.id='walkbar';
+  bar.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(760px,calc(100% - 24px));background:rgba(12,18,25,.92);border:1px solid #ffb000;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;color:#e9eef3;display:none;gap:12px;align-items:center;z-index:5';
   bar.innerHTML='<span><b>On foot</b> · drag to look around (up too) · click the ground to walk there · click a mast or building to look at it · W A S D or arrow keys to walk, Shift to run · wheel to move forward</span><button type="button" style="flex:none;min-height:32px;padding:0 12px;border:1px solid #263341;background:#131c26;color:#e9eef3;border-radius:6px;cursor:pointer;font:inherit">Exit</button>';
   document.body.appendChild(bar);bar.querySelector('button').onclick=()=>W.exit(true);
   const dirv=()=>new THREE.Vector3(Math.sin(W.yaw)*Math.cos(W.pitch),Math.sin(W.pitch),-Math.cos(W.yaw)*Math.cos(W.pitch));
@@ -292,11 +292,11 @@ const WALK=(()=>{
   const faceTo=p=>{const d=p.clone().sub(cam.position);return [Math.atan2(d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z))];};
   W.enter=(e,n,look)=>{
     if(e===undefined){[e,n,look]=[-20,138,[-45.2,160.3,28]];}
-    tw=null;W.on=true;ctl.enabled=false;bar.hidden=false;
+    tw=null;W.on=true;ctl.enabled=false;bar.style.display='flex';
     cam.position.set(e,0,-n);cam.position.y=hAt(e,n)+1.7;
     const [y,p]=faceTo(new THREE.Vector3(look[0],hAt(look[0],look[1])+look[2],-look[1]));W.yaw=y;W.pitch=Math.min(1.45,p);W.anim=null;place();
   };
-  W.exit=(retarget)=>{if(!W.on)return;W.on=false;W.anim=null;bar.hidden=true;ctl.enabled=true;
+  W.exit=(retarget)=>{if(!W.on)return;W.on=false;W.anim=null;bar.style.display='none';ctl.enabled=true;
     if(retarget){ctl.target.copy(cam.position.clone().add(dirv().multiplyScalar(30)));cam.position.add(dirv().multiplyScalar(-8)).add(new THREE.Vector3(0,6,0));}};
   W.click=hit=>{
     const ground=hit.object===terr||hit.object.name==='outer';
