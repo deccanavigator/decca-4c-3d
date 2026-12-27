@@ -171,6 +171,11 @@ function gableHouse(e,n,w,l,h,rise,bearing,wallM,roofM){ // white walls and a pi
   return g;}
 const at=(e,n,b,u,v)=>{const r=b*Math.PI/180;return [e+Math.cos(r)*u+Math.sin(r)*v, n-Math.sin(r)*u+Math.cos(r)*v];}; // u: to the right of the axis, v: along it
 const insMat=std(0x6b3d24,{roughness:.4}), anchorMat=std(0x8f8d86), conc=std(0xbab6ad), white=std(0xe9e6dc), roofMat=std(0x6f6a62), roofRed=std(0x8a4a3a), wallMat=std(0xd8d3c6);
+// wires with sag: they hang in a parabola, s metres at mid-span
+function sagPt(a,b,s,t){return a.clone().lerp(b,t).add(new THREE.Vector3(0,-4*s*t*(1-t),0));}
+function sagPts(a,b,s,t0=0,t1=1,n=24){const p=[];for(let i=0;i<=n;i++)p.push(sagPt(a,b,s,t0+(t1-t0)*i/n));return p;}
+function insOn(a,b,s,t,len=1.4,r=0.16){const p=sagPt(a,b,s,t),d=sagPt(a,b,s,Math.min(1,t+0.01)).sub(sagPt(a,b,s,Math.max(0,t-0.01))).normalize();
+  const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),insMat);c.position.copy(p);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);return c;}
 function insulator(a,b,f,len=1.4,r=0.16){const p=a.clone().lerp(b,f);const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),insMat);c.position.copy(p);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return c;}
 function rod(a,b,r,mat){const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,a.distanceTo(b),6),mat);c.position.copy(a.clone().add(b).multiplyScalar(.5));c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return c;}
 function anchor(e,n,g){const m=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.8,1.4),anchorMat);m.position.copy(V(e,n,0.3));g.add(m);}
@@ -227,13 +232,13 @@ const top=new THREE.Vector3(M0[0],zb+H-1.8,-M0[1]);
 const gMat=new THREE.LineBasicMaterial({color:0x5f6b77}), radMat=new THREE.LineBasicMaterial({color:0xb7741f}), halMat=new THREE.LineBasicMaterial({color:0x7d858c,transparent:true,opacity:.7});
 MECH.forEach(b=>{const [dx,dy]=dir(b);[[24,20],[48,40],[72,60],[96,80]].forEach(([h,d])=>{
   const A=new THREE.Vector3(M0[0],zb+h-1.8,-M0[1]), E=V(M0[0]+dx*d,M0[1]+dy*d,0.6);
-  G.guy.add(line([A,E],gMat)); [0.06,0.36,0.66].forEach(f=>G.guy.add(insulator(A,E,f)));
+  const L=A.distanceTo(E),sg=0.008*L;G.guy.add(line(sagPts(A,E,sg),gMat)); [2/L,0.36,0.66,1-4/L].forEach(f=>G.guy.add(insOn(A,E,sg,f)));
   anchor(M0[0]+dx*d,M0[1]+dy*d,G.guy);});});
 const RB=[];MECH.forEach((b,i)=>{const sp=((MECH[(i+1)%3]-b)+360)%360;RB.push(b+sp/3,b+2*sp/3);});
 RB.forEach(b=>{const [dx,dy]=dir(b);const E=V(M0[0]+dx*90,M0[1]+dy*90,0.6);const L=top.distanceTo(E);
   const Tt=top.clone().lerp(E,50/L), Mm=top.clone().lerp(E,65/L);
-  G.guy.add(line([top,Tt,Mm],radMat)); G.guy.add(line([Mm,E],halMat)); G.guy.add(insulator(top,E,65/L,1.6,0.22));
-  const N=new THREE.Vector3(M0[0]+dx*0.9,zb+45,-(M0[1]+dy*0.9)); G.guy.add(line([Tt,N],radMat));
+  const sg=0.015*L;G.guy.add(line(sagPts(top,E,sg,0,65/L),radMat)); G.guy.add(line(sagPts(top,E,sg,65/L,1),halMat)); G.guy.add(insOn(top,E,sg,65/L,1.6,0.22));
+  const N=new THREE.Vector3(M0[0]+dx*0.9,zb+45,-(M0[1]+dy*0.9)),Ts=sagPt(top,E,sg,50/L); G.guy.add(line(sagPts(Ts,N,0.08*Ts.distanceTo(N)),radMat));
   anchor(M0[0]+dx*90,M0[1]+dy*90,G.guy);});
 // ground system: 88 radials following the terrain
 {const pts=[];for(let i=0;i<88;i++){const [dx,dy]=dir(i*360/88);for(let s=0;s<9;s++){const r0=s*10,r1=(s+1)*10;pts.push(V(M0[0]+dx*r0,M0[1]+dy*r0,0.12),V(M0[0]+dx*r1,M0[1]+dy*r1,0.12));}}
@@ -257,13 +262,13 @@ const tops=[];
 SEC.forEach(([nm,e,n,gb,gd])=>{
   const z=mast(e,n,HS,0.22,0.16,G.sec,6,LINEB+90); const tp=new THREE.Vector3(e,z+HS-1.8,-n); tops.push(tp);
   gb.forEach((b,k)=>{const [dx,dy]=dir(b);[[27,gd[k][0]],[50,gd[k][1]]].forEach(([h,d])=>{const A=new THREE.Vector3(e,z+h-1.8,-n),E=V(e+dx*d,n+dy*d,0.5);
-    G.guy.add(line([A,E],gMat));G.guy.add(insulator(A,E,0.08,1.1,0.13));G.guy.add(insulator(A,E,0.5,1.1,0.13));anchor(e+dx*d,n+dy*d,G.guy);});});
+    const L=A.distanceTo(E),sg=0.008*L;G.guy.add(line(sagPts(A,E,sg),gMat));G.guy.add(insOn(A,E,sg,0.08,1.1,0.13));G.guy.add(insOn(A,E,sg,0.5,1.1,0.13));anchor(e+dx*d,n+dy*d,G.guy);});});
   lab.push([`${nm[0].toUpperCase()+nm.slice(1)} mast, 55 m`,()=>tp.clone().add(new THREE.Vector3(0,4,0)),'sec',1]);
 });
 // standby aerial: wire from end to end over the middle mast, with a downlead to the middle mast's hut
 {const wMat=new THREE.LineBasicMaterial({color:0xe0a050});
  const T=tops.map(t=>t.clone().add(new THREE.Vector3(0,-0.5,0)));
- for(let i=0;i<2;i++){const a=T[i],b=T[i+1];const L=a.distanceTo(b);G.sec.add(line([a,b],wMat));G.sec.add(insulator(a,b,2/L,1.2,0.15));G.sec.add(insulator(b,a,2/L,1.2,0.15));}
+ for(let i=0;i<2;i++){const a=T[i],b=T[i+1];const L=a.distanceTo(b);const sg=0.02*L;G.sec.add(line(sagPts(a,b,sg),wMat));G.sec.add(insOn(a,b,sg,2/L,1.2,0.15));G.sec.add(insOn(a,b,sg,1-2/L,1.2,0.15));}
  const [e,n]=[SEC[1][1],SEC[1][2]];const [be,bn]=at(e,n,330,0,-1.4);
  const off=new THREE.Vector3(1.6,0,0);G.sec.add(line([T[1].clone().add(off),new THREE.Vector3(e+1.6,hAt(e,n)+4,-n),V(be,bn,3.5)],wMat));
  lab.push(['Standby aerial: wire between the three masts',()=>T[0].clone().lerp(T[2],0.28).add(new THREE.Vector3(0,3,0)),'sec']);}
