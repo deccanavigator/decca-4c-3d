@@ -48,7 +48,7 @@ label.ck input{width:17px;height:17px;margin:0}
 <aside id="panel">
   <button id="tgl" type="button">Options</button>
   <h1>Cabeza de Manzaneda: the Decca aerials</h1>
-  <p class="sub">Hypothetical reconstruction of the two installations whose anchors show in the 1968 aerial photo, following the 1963 design. Real terrain with the current orthophoto. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to rotate around it; to look up, click high on a mast and drag up.</p>
+  <p class="sub">Hypothetical reconstruction of the two installations whose anchors show in the 1968 aerial photo, following the 1963 design. Real terrain with the current orthophoto. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to rotate around it. Use "At ground level" to stand on the ground and look around, including up.</p>
   <div class="body">
     <h2>Installation</h2>
     <div class="seg" id="inst">
@@ -152,7 +152,7 @@ setTerrain();
  for(let i=0;i<n-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+1,c=a+n,d=c+1;oi.push(a,c,b,b,c,d);}
  og.setAttribute('position',new THREE.BufferAttribute(op,3));og.setAttribute('uv',new THREE.BufferAttribute(ou,2));og.setIndex(oi);og.computeVertexNormals();
  const tb=tl.load('tbig.jpg');tb.encoding=THREE.sRGBEncoding;tb.anisotropy=R.capabilities.getMaxAnisotropy();
- scene.add(new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:tb})));}
+ {const om=new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:tb}));om.name='outer';scene.add(om);}}
 // outer skirt
 const skirt=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),std(0x4c5a3c,{roughness:1}));
 skirt.rotation.x=-Math.PI/2; skirt.position.y=-170; scene.add(skirt);
@@ -276,9 +276,54 @@ let tw=null;
 function goView(k){const [p,t]=VIEWS[k];const P=new THREE.Vector3(...p),Tg=new THREE.Vector3(...t);
   if(k==='ground'||k==='cum'){P.y=hAt(P.x,-P.z)+1.7;}
   tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:P,t1:Tg,s:performance.now()};}
-document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(b.dataset.v==='ground'){WALK.enter();return;}WALK.exit(false);goView(b.dataset.v);});
 cam.position.set(...VIEWS.all[0]); ctl.target.set(...VIEWS.all[1]);
 
+// ---------- on-foot mode: stand on the ground and look around freely
+const WALK=(()=>{
+  const W={on:false,yaw:0,pitch:0,keys:{},anim:null,last:0};
+  const bar=document.createElement('div');bar.id='walkbar';bar.hidden=true;
+  bar.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(760px,calc(100% - 24px));background:rgba(12,18,25,.92);border:1px solid #ffb000;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;color:#e9eef3;display:flex;gap:12px;align-items:center;z-index:5';
+  bar.innerHTML='<span><b>On foot</b> · drag to look around (up too) · click the ground to walk there · click a mast or building to look at it · W A S D or arrow keys to walk, Shift to run · wheel to move forward</span><button type="button" style="flex:none;min-height:32px;padding:0 12px;border:1px solid #263341;background:#131c26;color:#e9eef3;border-radius:6px;cursor:pointer;font:inherit">Exit</button>';
+  document.body.appendChild(bar);bar.querySelector('button').onclick=()=>W.exit(true);
+  const dirv=()=>new THREE.Vector3(Math.sin(W.yaw)*Math.cos(W.pitch),Math.sin(W.pitch),-Math.cos(W.yaw)*Math.cos(W.pitch));
+  const place=()=>{cam.position.y=hAt(cam.position.x,-cam.position.z)+1.7;cam.lookAt(cam.position.clone().add(dirv()));};
+  const faceTo=p=>{const d=p.clone().sub(cam.position);return [Math.atan2(d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z))];};
+  W.enter=(e,n,look)=>{
+    if(e===undefined){[e,n,look]=[-20,138,[-45.2,160.3,28]];}
+    tw=null;W.on=true;ctl.enabled=false;bar.hidden=false;
+    cam.position.set(e,0,-n);cam.position.y=hAt(e,n)+1.7;
+    const [y,p]=faceTo(new THREE.Vector3(look[0],hAt(look[0],look[1])+look[2],-look[1]));W.yaw=y;W.pitch=Math.min(1.45,p);W.anim=null;place();
+  };
+  W.exit=(retarget)=>{if(!W.on)return;W.on=false;W.anim=null;bar.hidden=true;ctl.enabled=true;
+    if(retarget){ctl.target.copy(cam.position.clone().add(dirv().multiplyScalar(30)));cam.position.add(dirv().multiplyScalar(-8)).add(new THREE.Vector3(0,6,0));}};
+  W.click=hit=>{
+    const ground=hit.object===terr||hit.object.name==='outer';
+    if(ground){const from=cam.position.clone(),to=hit.point.clone(),d=Math.hypot(to.x-from.x,to.z-from.z);W.anim={k:'move',from,to,s:performance.now(),dur:Math.min(2500,250+d*35)};}
+    else{const [y,p]=faceTo(hit.point);let dy=((y-W.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;W.anim={k:'turn',y0:W.yaw,y1:W.yaw+dy,p0:W.pitch,p1:Math.max(-1.45,Math.min(1.45,p)),s:performance.now(),dur:700};}
+  };
+  let drag=null;
+  cv.addEventListener('pointerdown',e=>{if(!W.on||!e.isPrimary)return;drag={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+  cv.addEventListener('pointermove',e=>{if(!W.on||!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+    const k=cam.fov/innerHeight*Math.PI/180;W.yaw-=dx*k;W.pitch=Math.max(-1.45,Math.min(1.45,W.pitch+dy*k));W.anim=null;});
+  cv.addEventListener('pointerup',()=>{drag=null;});
+  cv.addEventListener('wheel',e=>{if(!W.on)return;e.preventDefault();const f=dirv();f.y=0;f.normalize();cam.position.addScaledVector(f,e.deltaY<0?4:-4);W.anim=null;},{passive:false});
+  addEventListener('keydown',e=>{if(!W.on)return;if(e.key==='Escape'){W.exit(true);return;}W.keys[e.key.toLowerCase()]=true;if(e.key.startsWith('Arrow'))e.preventDefault();});
+  addEventListener('keyup',e=>{W.keys[e.key.toLowerCase()]=false;});
+  W.step=now=>{
+    const dt=Math.min(0.05,(now-(W.last||now))/1000);W.last=now;
+    if(W.anim){const a=W.anim,k=Math.min(1,(now-a.s)/a.dur),q=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      if(a.k==='move'){cam.position.lerpVectors(a.from,a.to,q);}else{W.yaw=a.y0+(a.y1-a.y0)*q;W.pitch=a.p0+(a.p1-a.p0)*q;}
+      if(k>=1)W.anim=null;}
+    const K=W.keys,sp=(K.shift?12:4)*dt,f=new THREE.Vector3(Math.sin(W.yaw),0,-Math.cos(W.yaw)),r=new THREE.Vector3(Math.cos(W.yaw),0,Math.sin(W.yaw));
+    if(K.w||K.arrowup)cam.position.addScaledVector(f,sp);if(K.s||K.arrowdown)cam.position.addScaledVector(f,-sp);
+    if(K.d)cam.position.addScaledVector(r,sp);if(K.a)cam.position.addScaledVector(r,-sp);
+    if(K.arrowleft)W.yaw-=1.2*dt;if(K.arrowright)W.yaw+=1.2*dt;
+    if(Math.abs(cam.position.x)>1150||Math.abs(cam.position.z)>1150){cam.position.x=Math.max(-1150,Math.min(1150,cam.position.x));cam.position.z=Math.max(-1150,Math.min(1150,cam.position.z));}
+    place();
+  };
+  return W;
+})();
 // click (without dragging) on any point: it becomes the new centre of rotation
 {const rc=new THREE.Raycaster();rc.params.Line.threshold=0;rc.params.Points.threshold=0;
  const pin=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.9,depthTest:false}));pin.renderOrder=999;pin.visible=false;scene.add(pin);
@@ -286,6 +331,7 @@ cam.position.set(...VIEWS.all[0]); ctl.target.set(...VIEWS.all[1]);
  const shown=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
  cv.addEventListener('pointerdown',e=>{down=e.isPrimary?{x:e.clientX,y:e.clientY,t:performance.now()}:null;});
  cv.addEventListener('pointerup',e=>{
+   if(WALK.on){if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<=5&&performance.now()-down.t<=500){const r=cv.getBoundingClientRect();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);const h=rc.intersectObjects(scene.children,true).find(h=>(h.object.isMesh||h.object.isInstancedMesh)&&h.object!==pin&&shown(h.object));if(h)WALK.click(h);}down=null;return;}
    if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.t>500){down=null;return;}
    down=null;const r=cv.getBoundingClientRect();
    rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);
@@ -302,7 +348,7 @@ $('load').style.display='none';
 const tmp=new THREE.Vector3();
 function loop(now){
   if(tw){const k=Math.min(1,(now-tw.s)/1300),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null;}
-  ctl.update();
+  if(WALK.on)WALK.step(now);else ctl.update();
   // keep the camera above the terrain
   const gh=hAt(cam.position.x,-cam.position.z)+1.2; if(cam.position.y<gh)cam.position.y=gh;
   const d=cam.position.distanceTo(ctl.target);const nn=Math.max(0.2,Math.min(3,d/800));if(Math.abs(nn-cam.near)>0.05){cam.near=nn;cam.updateProjectionMatrix();}
