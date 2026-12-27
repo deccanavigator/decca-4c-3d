@@ -9,7 +9,7 @@ Interactive 3D models of two sites of the Decca Navigator **4C (Spanish) chain**
 
 Live site (GitHub Pages): https://deccanavigator.github.io/decca-4c-3d/
 
-Each page runs in any modern browser with WebGL. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Layers (masts, guys, ground system, buildings, fence, labels), terrain relief scale and preset views are in the left panel.
+Each page runs in any modern browser with WebGL. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to make it the centre of rotation. Layers (masts, guys, ground system, buildings, fence, labels), terrain relief scale and preset views are in the left panel.
 
 ## Related
 

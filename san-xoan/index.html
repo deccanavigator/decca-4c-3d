@@ -46,7 +46,7 @@ label.ck input{width:17px;height:17px;margin:0}
 <aside id="panel">
   <button id="tgl" type="button">Options</button>
   <h1>Decca station at San Xoán de Río</h1>
-  <p class="sub">Master station of the Decca 4C (Spanish) chain, 1969–1995. Real terrain with the aerial photo draped over it. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom.</p>
+  <p class="sub">Master station of the Decca 4C (Spanish) chain, 1969–1995. Real terrain with the aerial photo draped over it. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to rotate around it.</p>
   <div class="body">
     <h2>Period</h2>
     <div class="seg" id="epoca">
@@ -328,6 +328,23 @@ function goView(k){const [p,t]=VIEWS[k];const P=new THREE.Vector3(...p),Tg=new T
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
 cam.position.set(...VIEWS.all[0]); ctl.target.set(...VIEWS.all[1]);
 
+// click (without dragging) on any point: it becomes the new centre of rotation
+{const rc=new THREE.Raycaster();rc.params.Line.threshold=0;rc.params.Points.threshold=0;
+ const pin=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.9,depthTest:false}));pin.renderOrder=999;pin.visible=false;scene.add(pin);
+ let down=null,pinT=0;
+ const shown=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
+ cv.addEventListener('pointerdown',e=>{down=e.isPrimary?{x:e.clientX,y:e.clientY,t:performance.now()}:null;});
+ cv.addEventListener('pointerup',e=>{
+   if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.t>500){down=null;return;}
+   down=null;const r=cv.getBoundingClientRect();
+   rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);
+   const hit=rc.intersectObjects(scene.children,true).find(h=>(h.object.isMesh||h.object.isInstancedMesh)&&h.object!==pin&&shown(h.object));
+   if(!hit)return;
+   tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:cam.position.clone(),t1:hit.point.clone(),s:performance.now()};
+   pin.position.copy(hit.point);pinT=performance.now();pin.visible=true;
+ });
+ (function fade(){if(pin.visible){const k=(performance.now()-pinT)/1500;if(k>=1)pin.visible=false;else{pin.material.opacity=.9*(1-k);pin.scale.setScalar(Math.max(0.4,cam.position.distanceTo(pin.position)/160));}}requestAnimationFrame(fade);})();
+}
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 addEventListener('resize',resize); resize(); vis();
 $('load').style.display='none';
