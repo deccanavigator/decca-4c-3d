@@ -46,7 +46,7 @@ label.ck input{width:17px;height:17px;margin:0}
 <aside id="panel">
   <button id="tgl" type="button">Options</button>
   <h1>Decca station at San Xoán de Río</h1>
-  <p class="sub">Master station of the Decca 4C (Spanish) chain, 1969–1995. Real terrain with the aerial photo draped over it. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to rotate around it.</p>
+  <p class="sub">Master station of the Decca 4C (Spanish) chain, 1969–1995. Real terrain with the aerial photo draped over it. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to rotate around it; to look up, click high on a mast and drag up.</p>
   <div class="body">
     <h2>Period</h2>
     <div class="seg" id="epoca">
@@ -110,7 +110,7 @@ R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0xaec3d4); scene.fog=new THREE.Fog(0xaec3d4,1400,4200);
 const cam=new THREE.PerspectiveCamera(45,1,0.3,8000);
-const ctl=new THREE.OrbitControls(cam,cv); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*0.49; ctl.screenSpacePanning=false;
+const ctl=new THREE.OrbitControls(cam,cv); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*0.97; ctl.screenSpacePanning=false;
 scene.add(new THREE.HemisphereLight(0xe8f2ff,0x3a3424,0.9));
 const sun=new THREE.DirectionalLight(0xfff4e0,0.8); sun.position.set(-300,350,200); scene.add(sun);
 const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:.05},o));
