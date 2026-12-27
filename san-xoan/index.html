@@ -238,7 +238,7 @@ const RB=[];MECH.forEach((b,i)=>{const sp=((MECH[(i+1)%3]-b)+360)%360;RB.push(b+
 RB.forEach(b=>{const [dx,dy]=dir(b);const E=V(M0[0]+dx*90,M0[1]+dy*90,0.6);const L=top.distanceTo(E);
   const Tt=top.clone().lerp(E,50/L), Mm=top.clone().lerp(E,65/L);
   const sg=0.015*L;G.guy.add(line(sagPts(top,E,sg,0,65/L),radMat)); G.guy.add(line(sagPts(top,E,sg,65/L,1),halMat)); G.guy.add(insOn(top,E,sg,65/L,1.6,0.22));
-  const N=new THREE.Vector3(M0[0]+dx*0.9,zb+45,-(M0[1]+dy*0.9)),Ts=sagPt(top,E,sg,50/L); G.guy.add(line(sagPts(Ts,N,0.08*Ts.distanceTo(N)),radMat));
+  const N=new THREE.Vector3(M0[0]+dx*0.9,zb+72-1.8,-(M0[1]+dy*0.9)),Ts=sagPt(top,E,sg,50/L); G.guy.add(line(sagPts(Ts,N,0.2*Ts.distanceTo(N)),radMat)); // umbrella: hangs to the red band at the 72 m guy level
   anchor(M0[0]+dx*90,M0[1]+dy*90,G.guy);});
 // ground system: 88 radials following the terrain
 {const pts=[];for(let i=0;i<88;i++){const [dx,dy]=dir(i*360/88);for(let s=0;s<9;s++){const r0=s*10,r1=(s+1)*10;pts.push(V(M0[0]+dx*r0,M0[1]+dy*r0,0.12),V(M0[0]+dx*r1,M0[1]+dy*r1,0.12));}}
