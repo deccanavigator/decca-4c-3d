@@ -79,7 +79,7 @@ label.ck input{width:17px;height:17px;margin:0}
 <div id="info">
   <h3>What you are looking at</h3>
   <p><b>Main mast</b> (110 m): triangular lattice painted in 14 bands, red at the bottom and white at the top, the top one a little shorter (about 8 m each, 4.6 m the last). It ends in a cap plate with a short pole carrying the obstruction light; the top white section is cross-braced. It stands on a point on its base insulator inside a walled pen next to the aerial tuning hut. It has 3 lines of mechanical guys, 6 top-loading guys and 88 ground radials of 90 m. Its position and the guy bearings are measured from the anchors visible in the 1980-86 aerial photo.</p>
-  <p><b>Three 55 m masts in a line</b>, about 92 m apart, that carried the standby aerial: a wire strung from tip to tip. They are tubular, in red and white sections, end in a white finial with a small arrow-shaped triangle, and have 3 lines of guys with 2 anchors each (at about 20 and 35 m), measured on the photo. The middle one, 58 m from the main mast, has its tuning hut beside it, where the feed would have come down.</p>
+  <p><b>Three 55 m masts in a line</b>, about 92 m apart, that carried the standby aerial: a wire strung from tip to tip. They are tubular, painted in 6 bands of about 9 m (red at the bottom, white at the top), end in a white finial with a small arrow-shaped triangle, and have 3 lines of guys with 2 anchors each (at about 20 and 35 m), measured on the photo. The middle one, 58 m from the main mast, has its tuning hut beside it, where the feed would have come down.</p>
   <p><b>Buildings</b> to the north-east: the control and transmitter building (brick, flat roof, porch and roller blinds) and the staff housing, a long brick building with pink hipped roofs. Footprint and orientation measured on the orthophoto; appearance from period photos.</p>
   <p><b>Fence</b> of white concrete posts and wire around the whole site, with the gate where the access track comes in.</p>
   <p class="note">Based on the 1980-86 Interministerial flight orthophoto (Xunta de Galicia) for positions, photos of the station in service, a video of the main mast being dismantled (bands and top), the 2023 PNOA orthophoto as ground image, the IGN 5 m digital elevation model, and the 1963 article in <i>Revista de Obras Públicas</i>. Approximate: the heights at which the 55 m masts were guyed, exactly how the standby aerial feed came down, building heights, and the exact fence line, which follows the site boundary visible on the orthophoto.</p>
@@ -242,7 +242,7 @@ const SEC=[['west',-107.8,2.8,[0.3,119.6,240.8],[[20.3,35.4],[19.9,33.2],[18.2,3
            ['east',50.8,95.0,[61.7,178.1,301.8],[[20.2,34.3],[20.2,35.3],[18.8,37.1]]]], HS=55, LINEB=59.8;
 const tops=[];
 SEC.forEach(([nm,e,n,gb,gd])=>{
-  const z=mast(e,n,HS,0.22,0.16,G.sec,8,LINEB+90); const tp=new THREE.Vector3(e,z+HS-1.8,-n); tops.push(tp);
+  const z=mast(e,n,HS,0.22,0.16,G.sec,6,LINEB+90); const tp=new THREE.Vector3(e,z+HS-1.8,-n); tops.push(tp);
   gb.forEach((b,k)=>{const [dx,dy]=dir(b);[[27,gd[k][0]],[50,gd[k][1]]].forEach(([h,d])=>{const A=new THREE.Vector3(e,z+h-1.8,-n),E=V(e+dx*d,n+dy*d,0.5);
     G.guy.add(line([A,E],gMat));G.guy.add(insulator(A,E,0.08,1.1,0.13));G.guy.add(insulator(A,E,0.5,1.1,0.13));anchor(e+dx*d,n+dy*d,G.guy);});});
   lab.push([`${nm[0].toUpperCase()+nm.slice(1)} mast, 55 m`,()=>tp.clone().add(new THREE.Vector3(0,4,0)),'sec',1]);
@@ -277,8 +277,9 @@ function windows(e,n,w,l,b,y0,y1,count,side,mat){ // windows on one long side (s
  // windows in one row along the whole building, same height in all three blocks
  for(let k=0;k<12;k++){const v=-L/2+L*(k+0.5)/12;[1,-1].forEach(sd=>{const [we,wn]=at(e,n,b,sd*(w/2+0.04),v);G.bld.add(box(we,wn,0.1,1.4,1.5,b,blind,1.4));});}
  lab.push(['Staff housing',()=>V(e,n,11),'bld',1]);}
-// other structures: small store
-[[124.5,57.5,8,10,3.6,10]].forEach(([e,n,w,l,h,b])=>{G.bld.add(box(e,n,w,l,h,b,whiteW));G.bld.add(box(e,n,w+0.4,l+0.4,0.25,b,std(0xd8d6d0),h));});
+// other structures: small store, white with a dark roof and windows (dismantling video)
+[[124.5,57.5,5,7.5,2.6,10]].forEach(([e,n,w,l,h,b])=>{G.bld.add(box(e,n,w,l,h,b,whiteW));G.bld.add(hip(e,n,w+0.5,l+0.5,0.9,b,std(0x3c4246,{roughness:.9}),h));
+  [1,-1].forEach(sd=>windows(e,n,w,l-1.5,b,0.9,2.0,3,sd,blind));});
 
 // ---------- perimeter fence: white concrete posts every 3 m with wires; gate where the track enters
 {const fMat=new THREE.LineBasicMaterial({color:0x8a9096}), postMat=std(0xf0eee8);
