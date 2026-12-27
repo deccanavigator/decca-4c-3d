@@ -12,6 +12,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.
 #labels{position:fixed;inset:0;pointer-events:none}
 .lb{position:absolute;transform:translate(-50%,-100%);white-space:normal;max-width:120px;width:max-content;text-align:center;line-height:1.2;font-size:11px;padding:2px 6px;border-radius:4px;background:rgba(8,12,17,.8);border:1px solid rgba(255,255,255,.16);color:#f3f6f9}
 .lb::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:rgba(255,255,255,.5)}
+.lb{transition:opacity .25s}.lb.off{opacity:0;transition:opacity .15s}
 .lb.h{border-color:rgba(255,176,0,.6)}
 #panel{position:fixed;top:12px;left:12px;width:300px;max-height:calc(100% - 24px);overflow:auto;background:rgba(12,18,25,.9);border:1px solid var(--line);border-radius:10px;padding:12px 14px;backdrop-filter:blur(6px)}
 #panel h1{font-size:17px;margin:0 0 2px;line-height:1.25}
@@ -358,6 +359,9 @@ const NAV=(()=>{
     const step=f>0?Math.min(dist*0.2*f,Math.max(0,dist-1.5)):dist*0.25*f;
     const mv=P.clone().sub(cam.position).normalize().multiplyScalar(step);
     if(f<0)mv.y=Math.max(mv.y,mv.length()*0.4);
+    if(f<0){const v=T.clone().sub(cam.position),p=Math.atan2(v.y,Math.hypot(v.x,v.z));
+      if(p>-0.3){const d=Math.max(5,v.length()),yaw=Math.atan2(v.x,-v.z),np=p+(-0.3-p)*Math.min(0.6,-0.35*f);
+        T.copy(cam.position).add(new THREE.Vector3(Math.sin(yaw)*Math.cos(np),Math.sin(np),-Math.cos(yaw)*Math.cos(np)).multiplyScalar(d));}}
     move(mv);}
   // pointers: one = rotate (orbit, or look around on foot), right/ctrl/shift or two = pan, two = pinch zoom
   const P=new Map();let mode=null,down=null,pinch=null;
@@ -400,6 +404,7 @@ const NAV=(()=>{
     cam.lookAt(T);badge.hidden=!N.onFoot();
     if(pin.visible){const k=(now-pinT)/1500;if(k>=1)pin.visible=false;else{pin.material.opacity=.9*(1-k);pin.scale.setScalar(Math.max(0.4,cam.position.distanceTo(pin.position)/160));}}
     const d=Math.min(cam.position.distanceTo(T),Math.max(1,cam.position.y-gnd())*4),nn=cl(d/600,0.15,3);if(Math.abs(nn-cam.near)>0.03){cam.near=nn;cam.updateProjectionMatrix();}};
+  N.busy=()=>P.size>0||!!tw||Object.values(N.keys).some(Boolean);
   window.navState=()=>[cam.position.toArray().map(v=>+v.toFixed(1)),T.toArray().map(v=>+v.toFixed(1)),N.onFoot()];
   return N;
 })();
@@ -408,18 +413,23 @@ function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspe
 addEventListener('resize',resize); resize(); vis();
 $('load').style.display='none';
 const tmp=new THREE.Vector3();
+const LBM={c:new THREE.Vector3(),t:new THREE.Vector3(),at:0};
 function loop(now){
   if(tw){const k=Math.min(1,(now-tw.s)/1300),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null;}
   NAV.step(now);
   // keep the camera above the terrain
   const show=$('o_lab').checked, W=innerWidth, Hh=innerHeight;
-  const placed=[];
-  ORDER.forEach(i=>{const [,f,g]=lab[i];const el=lbEls[i];const grp=G[g];if(!show||(grp&&!grp.visible)){el.style.display='none';return;}
-    tmp.copy(f()).project(cam);if(tmp.z>1||Math.abs(tmp.x)>1.02||Math.abs(tmp.y)>1.02){el.style.display='none';return;}
+  const placed=[],cand=[],tn=performance.now();
+  ORDER.forEach(i=>{const [,f,g]=lab[i];const el=lbEls[i];const grp=G[g];if(!show||(grp&&!grp.visible)){el.style.display='none';el._on=false;return;}
+    tmp.copy(f()).project(cam);if(tmp.z>1||Math.abs(tmp.x)>1.02||Math.abs(tmp.y)>1.02){el.style.display='none';el._on=false;return;}
     const x=(tmp.x+1)/2*W,y=(1-tmp.y)/2*Hh-10;el.style.display='block';el.style.left=x+'px';el.style.top=y+'px';
-    const w=el.offsetWidth,h=el.offsetHeight,r=[x-w/2-4,y-h-4,x+w/2+4,y+4];
-    if(placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])){el.style.display='none';return;}
-    placed.push(r);});
+    const w=el.offsetWidth,h=el.offsetHeight;cand.push({el,r:[x-w/2-4,y-h-4,x+w/2+4,y+4]});});
+  // while the view is moving the set of labels stays as it is; they are re-arranged once it stops
+  if(cam.position.distanceToSquared(LBM.c)>1e-6||ctl.target.distanceToSquared(LBM.t)>1e-6){LBM.at=tn;LBM.c.copy(cam.position);LBM.t.copy(ctl.target);}
+  if(tn-LBM.at<400||NAV.busy())cand.forEach(({el})=>el.classList.toggle('off',!el._on));
+  else cand.sort((a,b)=>(b.el._on?1:0)-(a.el._on?1:0)).forEach(({el,r})=>{const m=el._on?0:8;
+    let on=!placed.some(q=>r[0]-m<q[2]&&r[2]+m>q[0]&&r[1]-m<q[3]&&r[3]+m>q[1]);
+    if(on)placed.push(r);if(on!==!!el._on){el._on=on;el._t=tn;}el.classList.toggle('off',!on);});
   R.render(scene,cam); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
