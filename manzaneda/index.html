@@ -49,7 +49,7 @@ label.ck input{width:17px;height:17px;margin:0}
 <aside id="panel">
   <button id="tgl" type="button">Options</button>
   <h1>Cabeza de Manzaneda: the Decca aerials</h1>
-  <p class="sub">Hypothetical reconstruction of the two installations whose anchors show in the 1968 aerial photo, following the 1963 design. Real terrain with the current orthophoto. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom towards the pointer. Click a point to centre it; double-click to go there (on the ground you stand up). Once you are down on the ground, dragging looks around, up too; W A S D or arrow keys to walk.</p>
+  <p class="sub">Hypothetical reconstruction of the two installations whose anchors show in the 1968 aerial photo, following the 1963 design. Real terrain with the current orthophoto. Drag to rotate, right-click or two fingers to pan, wheel or pinch to zoom. Click any point to rotate around it. Use "At ground level" to stand on the ground and look around, including up.</p>
   <div class="body">
     <h2>Installation</h2>
     <div class="seg" id="inst">
@@ -123,7 +123,7 @@ R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0xaec3d4); scene.fog=new THREE.Fog(0xaec3d4,1400,4200);
 const cam=new THREE.PerspectiveCamera(45,1,0.3,8000);
-const ctl={target:new THREE.Vector3()};
+const ctl=new THREE.OrbitControls(cam,cv); ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*0.97; ctl.screenSpacePanning=false;
 scene.add(new THREE.HemisphereLight(0xe8f2ff,0x3a3424,0.9));
 const sun=new THREE.DirectionalLight(0xfff4e0,0.8); sun.position.set(-300,350,200); scene.add(sun);
 const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:.05},o));
@@ -277,97 +277,84 @@ let tw=null;
 function goView(k){const [p,t]=VIEWS[k];const P=new THREE.Vector3(...p),Tg=new THREE.Vector3(...t);
   if(k==='ground'||k==='cum'){P.y=hAt(P.x,-P.z)+1.7;}if(k==='ground'){Tg.y=hAt(Tg.x,-Tg.z)+Tg.y;}
   tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:P,t1:Tg,s:performance.now()};}
-document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(b.dataset.v==='ground'){WALK.enter();return;}WALK.exit(false);goView(b.dataset.v);});
 cam.position.set(...VIEWS.all[0]); ctl.target.set(...VIEWS.all[1]);
 
-// ---------- navigation: orbit from above; when standing on the ground, drag looks around
-const NAV=(()=>{
-  const N={keys:{},last:0},EYE=1.7,FOOT=3.5;
-  const rc=new THREE.Raycaster();rc.params.Line.threshold=0;rc.params.Points.threshold=0;
-  const pin=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.9,depthTest:false}));pin.renderOrder=999;pin.visible=false;scene.add(pin);let pinT=0;
-  const shown=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
-  const pick=(x,y)=>{const r=cv.getBoundingClientRect();rc.setFromCamera({x:(x-r.left)/r.width*2-1,y:-(y-r.top)/r.height*2+1},cam);
-    return rc.intersectObjects(scene.children,true).find(h=>(h.object.isMesh||h.object.isInstancedMesh)&&h.object!==pin&&shown(h.object));};
-  const gnd=()=>hAt(cam.position.x,-cam.position.z);
-  N.onFoot=()=>cam.position.y-gnd()<FOOT;
-  const isGround=o=>o===terr||o.name==='outer';
-  const T=ctl.target,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const badge=document.createElement('div');badge.hidden=true;
-  badge.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 24px);background:rgba(12,18,25,.85);border:1px solid #263341;border-radius:999px;padding:5px 12px;font-size:12px;color:#c9d3dc;pointer-events:none;z-index:5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-  badge.textContent='At ground level · drag to look around, up too · W A S D or arrow keys to walk · scroll back to rise';document.body.appendChild(badge);
-  const move=v=>{cam.position.add(v);T.add(v);};
-  const fwd=()=>{const v=T.clone().sub(cam.position);v.y=0;return v.lengthSq()<1e-9?new THREE.Vector3(0,0,-1):v.normalize();};
-  function look(dx,dy){const v=T.clone().sub(cam.position),d=Math.max(5,v.length());const k=cam.fov/innerHeight*Math.PI/180;
-    const yaw=Math.atan2(v.x,-v.z)-dx*k,p=cl(Math.atan2(v.y,Math.hypot(v.x,v.z))+dy*k,-1.5,1.5);
-    T.copy(cam.position).add(new THREE.Vector3(Math.sin(yaw)*Math.cos(p),Math.sin(p),-Math.cos(yaw)*Math.cos(p)).multiplyScalar(d));}
-  function orbit(dx,dy){const o=cam.position.clone().sub(T),r=o.length();
-    const th=Math.atan2(o.x,o.z)-2*Math.PI*dx/innerHeight,ph=cl(Math.acos(cl(o.y/r,-1,1))-2*Math.PI*dy/innerHeight,0.03,Math.PI*0.97);
-    cam.position.copy(T).add(new THREE.Vector3(Math.sin(ph)*Math.sin(th),Math.cos(ph),Math.sin(ph)*Math.cos(th)).multiplyScalar(r));}
-  function pan(dx,dy){const d=cl(cam.position.distanceTo(T),5,3000),s=2*d*Math.tan(cam.fov*Math.PI/360)/innerHeight,f=fwd(),rt=new THREE.Vector3(-f.z,0,f.x);
-    move(rt.multiplyScalar(-dx*s).add(f.multiplyScalar(dy*s)));}
-  function zoom(x,y,f){// f>0 closer, f<0 further, towards/away from the point under (x,y)
-    const h=pick(x,y);let P,dist;if(h){P=h.point;dist=h.distance;}else{dist=Math.max(60,(cam.position.y-gnd())*2);P=cam.position.clone().addScaledVector(rc.ray.direction,dist);}
-    const step=f>0?Math.min(dist*0.2*f,Math.max(0,dist-1.5)):dist*0.25*f;
-    const mv=P.clone().sub(cam.position).normalize().multiplyScalar(step);
-    if(f<0)mv.y=Math.max(mv.y,mv.length()*0.4);
-    if(f<0){const v=T.clone().sub(cam.position),p=Math.atan2(v.y,Math.hypot(v.x,v.z));
-      if(p>-0.3){const d=Math.max(5,v.length()),yaw=Math.atan2(v.x,-v.z),np=p+(-0.3-p)*Math.min(0.6,-0.35*f);
-        T.copy(cam.position).add(new THREE.Vector3(Math.sin(yaw)*Math.cos(np),Math.sin(np),-Math.cos(yaw)*Math.cos(np)).multiplyScalar(d));}}
-    move(mv);}
-  // pointers: one = rotate (orbit, or look around on foot), right/ctrl/shift or two = pan, two = pinch zoom
-  const P=new Map();let mode=null,down=null,pinch=null;
-  cv.addEventListener('contextmenu',e=>e.preventDefault());
-  cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch(_){}P.set(e.pointerId,{x:e.clientX,y:e.clientY});tw=null;N.anim=null;
-    if(P.size===1){down={x:e.clientX,y:e.clientY,t:performance.now()};
-      if(e.button===2||e.ctrlKey||e.metaKey||e.shiftKey)mode='pan';
-      else if(N.onFoot())mode='look';
-      else{mode='orbit';const r=cv.getBoundingClientRect(),h=pick(r.left+r.width/2,r.top+r.height/2);if(h)T.copy(h.point);}}
-    else{mode='two';down=null;const a=[...P.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};}});
-  cv.addEventListener('pointermove',e=>{const q=P.get(e.pointerId);if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
-    if(mode==='two'&&P.size===2){const a=[...P.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x=(a[0].x+a[1].x)/2,y=(a[0].y+a[1].y)/2;
-      pan(x-pinch.x,y-pinch.y);if(pinch.d>0)zoom(x,y,cl((d/pinch.d-1)*5,-1.5,1.5));pinch={d,x,y};return;}
-    if(mode==='pan')pan(dx,dy);else if(mode==='look')look(dx,dy);else if(mode==='orbit')orbit(dx,dy);});
-  const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);
-    if(down&&P.size===0&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<=5&&performance.now()-down.t<=500)N.click(e.clientX,e.clientY);
-    if(P.size===0){mode=null;down=null;}else if(P.size===1){mode=N.onFoot()?'look':'orbit';}};
-  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  cv.addEventListener('wheel',e=>{e.preventDefault();tw=null;N.anim=null;const u=e.deltaMode===1?33:e.deltaMode===2?400:1;
-    zoom(e.clientX,e.clientY,cl(-e.deltaY*u/100,-1.5,1.5));},{passive:false});
-  // click: turn to face that point (it becomes the centre of rotation); double click: go there
-  N.click=(x,y)=>{const h=pick(x,y);if(!h)return;
-    tw={p0:cam.position.clone(),t0:T.clone(),p1:cam.position.clone(),t1:h.point.clone(),s:performance.now()};
-    pin.position.copy(h.point);pinT=performance.now();pin.visible=true;};
-  cv.addEventListener('dblclick',e=>{const h=pick(e.clientX,e.clientY);if(!h)return;let p1,t1;
-    if(isGround(h.object)){const f=fwd();p1=new THREE.Vector3(h.point.x,hAt(h.point.x,-h.point.z)+EYE,h.point.z);t1=p1.clone().addScaledVector(f,40);}
-    else{const d=h.distance,keep=Math.max(10,d*0.35);p1=cam.position.clone().lerp(h.point,1-keep/d);t1=h.point.clone();}
-    tw={p0:cam.position.clone(),t0:T.clone(),p1,t1,s:performance.now()};});
-  addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;const k=e.key.toLowerCase();
-    if('wasdqe'.includes(k)&&k.length===1||k.startsWith('arrow')||k==='pageup'||k==='pagedown'||k==='shift'){N.keys[k]=true;if(k.startsWith('arrow')||k.startsWith('page'))e.preventDefault();}});
-  addEventListener('keyup',e=>{N.keys[e.key.toLowerCase()]=false;});
-  addEventListener('blur',()=>{N.keys={};});
-  N.step=now=>{const dt=Math.min(0.05,(now-(N.last||now))/1000);N.last=now;const K=N.keys;
-    const h=cam.position.y-gnd(),sp=(K.shift?3:1)*Math.max(4,h*0.8)*dt,f=fwd(),rt=new THREE.Vector3(-f.z,0,f.x),v=new THREE.Vector3();
-    if(K.w||K.arrowup)v.add(f);if(K.s||K.arrowdown)v.sub(f);if(K.d||K.arrowright)v.add(rt);if(K.a||K.arrowleft)v.sub(rt);
-    if(K.e||K.pageup)v.y+=1;if(K.q||K.pagedown)v.y-=1;
-    if(v.lengthSq()){tw=null;move(v.normalize().multiplyScalar(sp));}
-    const B=1150;if(Math.abs(cam.position.x)>B||Math.abs(cam.position.z)>B){const c=cam.position.clone();c.x=cl(c.x,-B,B);c.z=cl(c.z,-B,B);move(c.sub(cam.position));}
-    const g=gnd()+EYE;if(cam.position.y<g){const dy=g-cam.position.y;cam.position.y=g;if(!tw)T.y+=dy;}
-    cam.lookAt(T);badge.hidden=!N.onFoot();
-    if(pin.visible){const k=(now-pinT)/1500;if(k>=1)pin.visible=false;else{pin.material.opacity=.9*(1-k);pin.scale.setScalar(Math.max(0.4,cam.position.distanceTo(pin.position)/160));}}
-    const d=Math.min(cam.position.distanceTo(T),Math.max(1,cam.position.y-gnd())*4),nn=cl(d/600,0.15,3);if(Math.abs(nn-cam.near)>0.03){cam.near=nn;cam.updateProjectionMatrix();}};
-  N.busy=()=>P.size>0||!!tw||Object.values(N.keys).some(Boolean);
-  window.navState=()=>[cam.position.toArray().map(v=>+v.toFixed(1)),T.toArray().map(v=>+v.toFixed(1)),N.onFoot()];
-  return N;
+// ---------- on-foot mode: stand on the ground and look around freely
+const WALK=(()=>{
+  const W={on:false,yaw:0,pitch:0,keys:{},anim:null,last:0};
+  const bar=document.createElement('div');bar.id='walkbar';bar.hidden=true;
+  bar.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(760px,calc(100% - 24px));background:rgba(12,18,25,.92);border:1px solid #ffb000;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;color:#e9eef3;display:flex;gap:12px;align-items:center;z-index:5';
+  bar.innerHTML='<span><b>On foot</b> · drag to look around (up too) · click the ground to walk there · click a mast or building to look at it · W A S D or arrow keys to walk, Shift to run · wheel to move forward</span><button type="button" style="flex:none;min-height:32px;padding:0 12px;border:1px solid #263341;background:#131c26;color:#e9eef3;border-radius:6px;cursor:pointer;font:inherit">Exit</button>';
+  document.body.appendChild(bar);bar.querySelector('button').onclick=()=>W.exit(true);
+  const dirv=()=>new THREE.Vector3(Math.sin(W.yaw)*Math.cos(W.pitch),Math.sin(W.pitch),-Math.cos(W.yaw)*Math.cos(W.pitch));
+  const place=()=>{cam.position.y=hAt(cam.position.x,-cam.position.z)+1.7;cam.lookAt(cam.position.clone().add(dirv()));};
+  const faceTo=p=>{const d=p.clone().sub(cam.position);return [Math.atan2(d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z))];};
+  W.enter=(e,n,look)=>{
+    if(e===undefined){[e,n,look]=[-20,138,[-45.2,160.3,28]];}
+    tw=null;W.on=true;ctl.enabled=false;bar.hidden=false;
+    cam.position.set(e,0,-n);cam.position.y=hAt(e,n)+1.7;
+    const [y,p]=faceTo(new THREE.Vector3(look[0],hAt(look[0],look[1])+look[2],-look[1]));W.yaw=y;W.pitch=Math.min(1.45,p);W.anim=null;place();
+  };
+  W.exit=(retarget)=>{if(!W.on)return;W.on=false;W.anim=null;bar.hidden=true;ctl.enabled=true;
+    if(retarget){ctl.target.copy(cam.position.clone().add(dirv().multiplyScalar(30)));cam.position.add(dirv().multiplyScalar(-8)).add(new THREE.Vector3(0,6,0));}};
+  W.click=hit=>{
+    const ground=hit.object===terr||hit.object.name==='outer';
+    if(ground){const from=cam.position.clone(),to=hit.point.clone(),d=Math.hypot(to.x-from.x,to.z-from.z);W.anim={k:'move',from,to,s:performance.now(),dur:Math.min(2500,250+d*35)};}
+    else{const [y,p]=faceTo(hit.point);let dy=((y-W.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;W.anim={k:'turn',y0:W.yaw,y1:W.yaw+dy,p0:W.pitch,p1:Math.max(-1.45,Math.min(1.45,p)),s:performance.now(),dur:700};}
+  };
+  let drag=null;
+  cv.addEventListener('pointerdown',e=>{if(!W.on||!e.isPrimary)return;drag={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+  cv.addEventListener('pointermove',e=>{if(!W.on||!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+    const k=cam.fov/innerHeight*Math.PI/180;W.yaw-=dx*k;W.pitch=Math.max(-1.45,Math.min(1.45,W.pitch+dy*k));W.anim=null;});
+  cv.addEventListener('pointerup',()=>{drag=null;});
+  cv.addEventListener('wheel',e=>{if(!W.on)return;e.preventDefault();const f=dirv();f.y=0;f.normalize();cam.position.addScaledVector(f,e.deltaY<0?4:-4);W.anim=null;},{passive:false});
+  addEventListener('keydown',e=>{if(!W.on)return;if(e.key==='Escape'){W.exit(true);return;}W.keys[e.key.toLowerCase()]=true;if(e.key.startsWith('Arrow'))e.preventDefault();});
+  addEventListener('keyup',e=>{W.keys[e.key.toLowerCase()]=false;});
+  W.step=now=>{
+    const dt=Math.min(0.05,(now-(W.last||now))/1000);W.last=now;
+    if(W.anim){const a=W.anim,k=Math.min(1,(now-a.s)/a.dur),q=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      if(a.k==='move'){cam.position.lerpVectors(a.from,a.to,q);}else{W.yaw=a.y0+(a.y1-a.y0)*q;W.pitch=a.p0+(a.p1-a.p0)*q;}
+      if(k>=1)W.anim=null;}
+    const K=W.keys,sp=(K.shift?12:4)*dt,f=new THREE.Vector3(Math.sin(W.yaw),0,-Math.cos(W.yaw)),r=new THREE.Vector3(Math.cos(W.yaw),0,Math.sin(W.yaw));
+    if(K.w||K.arrowup)cam.position.addScaledVector(f,sp);if(K.s||K.arrowdown)cam.position.addScaledVector(f,-sp);
+    if(K.d)cam.position.addScaledVector(r,sp);if(K.a)cam.position.addScaledVector(r,-sp);
+    if(K.arrowleft)W.yaw-=1.2*dt;if(K.arrowright)W.yaw+=1.2*dt;
+    if(Math.abs(cam.position.x)>1150||Math.abs(cam.position.z)>1150){cam.position.x=Math.max(-1150,Math.min(1150,cam.position.x));cam.position.z=Math.max(-1150,Math.min(1150,cam.position.z));}
+    place();
+  };
+  return W;
 })();
-
+// click (without dragging) on any point: it becomes the new centre of rotation
+{const rc=new THREE.Raycaster();rc.params.Line.threshold=0;rc.params.Points.threshold=0;
+ const pin=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.9,depthTest:false}));pin.renderOrder=999;pin.visible=false;scene.add(pin);
+ let down=null,pinT=0;
+ const shown=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
+ cv.addEventListener('pointerdown',e=>{down=e.isPrimary?{x:e.clientX,y:e.clientY,t:performance.now()}:null;});
+ cv.addEventListener('pointerup',e=>{
+   if(WALK.on){if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<=5&&performance.now()-down.t<=500){const r=cv.getBoundingClientRect();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);const h=rc.intersectObjects(scene.children,true).find(h=>(h.object.isMesh||h.object.isInstancedMesh)&&h.object!==pin&&shown(h.object));if(h)WALK.click(h);}down=null;return;}
+   if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||performance.now()-down.t>500){down=null;return;}
+   down=null;const r=cv.getBoundingClientRect();
+   rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);
+   const hit=rc.intersectObjects(scene.children,true).find(h=>(h.object.isMesh||h.object.isInstancedMesh)&&h.object!==pin&&shown(h.object));
+   if(!hit)return;
+   tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:cam.position.clone(),t1:hit.point.clone(),s:performance.now()};
+   pin.position.copy(hit.point);pinT=performance.now();pin.visible=true;
+ });
+ (function fade(){if(pin.visible){const k=(performance.now()-pinT)/1500;if(k>=1)pin.visible=false;else{pin.material.opacity=.9*(1-k);pin.scale.setScalar(Math.max(0.4,cam.position.distanceTo(pin.position)/160));}}requestAnimationFrame(fade);})();
+}
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 addEventListener('resize',resize); resize(); vis();
 $('load').style.display='none';
 const tmp=new THREE.Vector3();
-const LBM={c:new THREE.Vector3(),t:new THREE.Vector3(),at:0};
+const LBM={c:new THREE.Vector3(),t:new THREE.Vector3(),at:0,dn:false};
+cv.addEventListener('pointerdown',()=>{LBM.dn=true;});addEventListener('pointerup',()=>{LBM.dn=false;});addEventListener('pointercancel',()=>{LBM.dn=false;});
 function loop(now){
   if(tw){const k=Math.min(1,(now-tw.s)/1300),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null;}
-  NAV.step(now);
+  if(WALK.on)WALK.step(now);else ctl.update();
+  // keep the camera above the terrain
+  const gh=hAt(cam.position.x,-cam.position.z)+1.2; if(cam.position.y<gh)cam.position.y=gh;
+  const d=cam.position.distanceTo(ctl.target);const nn=Math.max(0.2,Math.min(3,d/800));if(Math.abs(nn-cam.near)>0.05){cam.near=nn;cam.updateProjectionMatrix();}
   // keep the camera above the terrain
   const show=$('o_lab').checked, W=innerWidth, Hh=innerHeight;
   const placed=[],cand=[],tn=performance.now();
@@ -377,7 +364,7 @@ function loop(now){
     const w=el.offsetWidth,h=el.offsetHeight;cand.push({el,r:[x-w/2-4,y-h-4,x+w/2+4,y+4]});});
   // while the view is moving the set of labels stays as it is; they are re-arranged once it stops
   if(cam.position.distanceToSquared(LBM.c)>1e-6||ctl.target.distanceToSquared(LBM.t)>1e-6){LBM.at=tn;LBM.c.copy(cam.position);LBM.t.copy(ctl.target);}
-  if(tn-LBM.at<400||NAV.busy())cand.forEach(({el})=>el.classList.toggle('off',!el._on));
+  if(tn-LBM.at<400||LBM.dn||!!tw)cand.forEach(({el})=>el.classList.toggle('off',!el._on));
   else cand.sort((a,b)=>(b.el._on?1:0)-(a.el._on?1:0)).forEach(({el,r})=>{const m=el._on?0:8;
     let on=!placed.some(q=>r[0]-m<q[2]&&r[2]+m>q[0]&&r[1]-m<q[3]&&r[3]+m>q[1]);
     if(on)placed.push(r);if(on!==!!el._on){el._on=on;el._t=tn;}el.classList.toggle('off',!on);});
