@@ -161,6 +161,14 @@ function walls(e,n,w,l,h,bearing,mat,t=0.3){
     const ce=e+px[0]*u+ax[0]*v, cn=n+px[1]*u+ax[1]*v; g.add(box(ce,cn,ww,ll,h,bearing,mat));});
   return g;
 }
+function gableHouse(e,n,w,l,h,rise,bearing,wallM,roofM){ // white walls and a pitched roof with the ridge along the axis
+  const g=new THREE.Group();g.position.copy(V(e,n,0));g.rotation.y=-bearing*Math.PI/180;
+  const wl=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),wallM);wl.position.y=h/2;g.add(wl);
+  const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(0,rise);s.lineTo(-w/2,0);
+  const gg=new THREE.ExtrudeGeometry(s,{depth:l,bevelEnabled:false});gg.translate(0,h,-l/2);g.add(new THREE.Mesh(gg,wallM));
+  const sl=Math.hypot(w/2,rise)+0.35,an=Math.atan2(rise,w/2);
+  [-1,1].forEach(sd=>{const r=new THREE.Mesh(new THREE.BoxGeometry(sl,0.14,l+0.5),roofM);r.position.set(sd*(w/4+0.06),h+rise/2+0.05,0);r.rotation.z=-sd*an;g.add(r);});
+  return g;}
 const at=(e,n,b,u,v)=>{const r=b*Math.PI/180;return [e+Math.cos(r)*u+Math.sin(r)*v, n-Math.sin(r)*u+Math.cos(r)*v];}; // u: to the right of the axis, v: along it
 const insMat=std(0x6b3d24,{roughness:.4}), anchorMat=std(0x8f8d86), conc=std(0xbab6ad), white=std(0xe9e6dc), roofMat=std(0x6f6a62), roofRed=std(0x8a4a3a), wallMat=std(0xd8d3c6);
 function insulator(a,b,f,len=1.4,r=0.16){const p=a.clone().lerp(b,f);const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),insMat);c.position.copy(p);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return c;}
@@ -188,9 +196,13 @@ function mast(e,n,H,r0,r1,g,bands,tri){ // even band count: the top band is whit
 const M0=[0.5,-2.3], MECH=[30.5,150.5,270.5], H=110;
 // triangular lattice mast in red and white sections, standing on a point on the base insulator
 function lattice(e,n,H,w,bandH,g,legB){
-  const zg=hAt(e,n), z0=zg+1.8, zt=z0+H-1.8, Rr=w/Math.sqrt(3), st=1.3, TP=3;
-  const ins=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.36,0.8,16),insMat);ins.position.set(e,zg+1.4,-n);g.add(ins);
-  const pl=new THREE.Mesh(new THREE.BoxGeometry(1.6,1,1.6),conc);pl.position.set(e,zg+0.5,-n);g.add(pl);
+  const zg=hAt(e,n), z0=zg+2.4, zt=zg+H, Rr=w/Math.sqrt(3), st=1.3, TP=3;
+  // foot: pedestal, ribbed porcelain insulator and red bell (dismantling video)
+  const pl=new THREE.Mesh(new THREE.BoxGeometry(1.3,1.3,1.3),std(0x6f6c66,{roughness:.8}));pl.position.set(e,zg+0.65,-n);g.add(pl);
+  const pb=new THREE.Mesh(new THREE.BoxGeometry(2.0,0.35,2.0),conc);pb.position.set(e,zg+0.17,-n);g.add(pb);
+  const core=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.26,1.0,16),insMat);core.position.set(e,zg+1.8,-n);g.add(core);
+  for(let k=0;k<7;k++){const d=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.05,18),insMat);d.position.set(e,zg+1.38+k*0.12,-n);g.add(d);}
+  const bell=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.8,0.8,20,1,true),std(0xc8442e,{roughness:.6,side:THREE.DoubleSide}));bell.position.set(e,zg+2.55,-n);g.add(bell);
   const leg=(k,z)=>{const r=z<z0+TP?Rr*(z-z0)/TP:Rr;const a=(legB+k*120)*Math.PI/180;return new THREE.Vector3(e+Math.sin(a)*r,z,-n-Math.cos(a)*r);};
   const segs=[];const lv=[z0];for(let z=z0+st;z<zt-0.01;z+=st)lv.push(z);lv.push(zt);
   for(let i=0;i<lv.length-1;i++){const za=lv[i],zb2=lv[i+1];
@@ -208,9 +220,9 @@ function lattice(e,n,H,w,bandH,g,legB){
    const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.45,10),new THREE.MeshBasicMaterial({color:0xff3a2a}));lamp.position.set(e,zt+2.55,-n);g.add(lamp);}
   const lm=new THREE.MeshBasicMaterial({color:0xff2a2a});
   [[zg+59,0.4]].forEach(([y,r])=>[-1,1].forEach(sd=>{const a=(legB+90)*Math.PI/180;const b=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),lm);b.position.set(e+Math.sin(a)*sd*(Rr+0.35),y,-n-Math.cos(a)*sd*(Rr+0.35));g.add(b);}));
-  return z0;
+  return zg+1.8;
 }
-const zb=lattice(M0[0],M0[1],H,1.4,(H-1.8)/13.6,G.main,30.5);
+const zb=lattice(M0[0],M0[1],H,1.4,(H-2.4)/13.6,G.main,30.5);
 const top=new THREE.Vector3(M0[0],zb+H-1.8,-M0[1]);
 const gMat=new THREE.LineBasicMaterial({color:0x5f6b77}), radMat=new THREE.LineBasicMaterial({color:0xb7741f}), halMat=new THREE.LineBasicMaterial({color:0x7d858c,transparent:true,opacity:.7});
 MECH.forEach(b=>{const [dx,dy]=dir(b);[[24,20],[48,40],[72,60],[96,80]].forEach(([h,d])=>{
@@ -228,9 +240,10 @@ RB.forEach(b=>{const [dx,dy]=dir(b);const E=V(M0[0]+dx*90,M0[1]+dy*90,0.6);const
  G.gnd.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xd8902f,transparent:true,opacity:.8})));}
 // main mast hut: roofed block to the NNW and walled pen with the mast inside
 const AX=333;
-{const [ce,cn]=at(M0[0],M0[1],AX,0,0.5);G.bld.add(walls(ce,cn,7.6,6.4,2.4,AX,wallMat));
- const [be,bn]=at(M0[0],M0[1],AX,0.4,6.2);G.bld.add(box(be,bn,6.8,6.6,4.2,AX,wallMat));G.bld.add(box(be,bn,7.2,7,0.3,AX,roofMat,4.2));
- const lead=[new THREE.Vector3(be,hAt(be,bn)+3,-bn),new THREE.Vector3(M0[0],zb+0.8,-M0[1])];G.main.add(line(lead,new THREE.LineBasicMaterial({color:0xffd34d})));
+{const [ce,cn]=at(M0[0],M0[1],AX,0,0.5);G.bld.add(walls(ce,cn,7.6,6.4,1.4,AX,std(0xbdb8ac,{roughness:.9})));
+ const [be,bn]=at(M0[0],M0[1],AX,0.4,6.2);G.bld.add(gableHouse(be,bn,6.8,6.6,3.6,2.0,AX,white,std(0x3a3f44,{roughness:.8})));
+ const [ue,un]=at(be,bn,AX,0,-3.36);const bu=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.12,20),std(0x2b2e31));bu.rotation.x=Math.PI/2;bu.rotation.z=0;const bg=new THREE.Group();bg.add(bu);bg.position.copy(V(ue,un,4.5));bg.rotation.y=-AX*Math.PI/180;G.bld.add(bg);
+ const lead=[V(ue,un,4.5),new THREE.Vector3(M0[0],zb+0.8,-M0[1])];G.main.add(line(lead,new THREE.LineBasicMaterial({color:0xffd34d})));
  lab.push(['Tuning hut of the main mast',()=>V(be,bn,4.6),'bld']);}
 lab.push(['Main mast, 110 m',()=>top.clone().setY(top.y*0.72+0.28*zb),'main',1]);
 lab.push(['Ground system: 88 radials of 90 m',()=>V(M0[0]-55,M0[1]-60,0.5),'gnd']);
@@ -255,7 +268,8 @@ SEC.forEach(([nm,e,n,gb,gd])=>{
  const off=new THREE.Vector3(1.6,0,0);G.sec.add(line([T[1].clone().add(off),new THREE.Vector3(e+1.6,hAt(e,n)+4,-n),V(be,bn,3.5)],wMat));
  lab.push(['Standby aerial: wire between the three masts',()=>T[0].clone().lerp(T[2],0.28).add(new THREE.Vector3(0,3,0)),'sec']);}
 // middle mast hut: roofed block next to the mast foot
-{const [be,bn]=at(-27.8,49.0,330,0,-5.6);G.bld.add(box(be,bn,6.4,8.6,3.6,330,wallMat));G.bld.add(box(be,bn,6.8,9,0.3,330,std(0xe7e9e4),3.6));
+{const [be,bn]=at(-27.8,49.0,330,0,-5.6);G.bld.add(gableHouse(be,bn,6.4,8.6,3.0,1.7,330,white,std(0x3a3f44,{roughness:.8})));
+ {const [de,dn]=at(be,bn,330,0,-4.32);G.bld.add(box(de,dn,1.1,0.08,2.1,330,std(0x56707a)));}
  lab.push(['Tuning hut of the standby aerial',()=>V(be,bn,4.5),'bld']);}
 
 // ---------- station buildings (from period photos)
