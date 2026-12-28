@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the San Xoán de Río Decca mast went up</title>
+<style>
+:root{--bg:#0b1016;--fg:#e9eef3;--mut:#9fb0bf;--line:#263341;--acc:#ffb000}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none}
+.lb{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-size:11px;padding:2px 6px;border-radius:4px;background:rgba(8,12,17,.8);border:1px solid rgba(255,176,0,.5);color:#f3f6f9;transition:opacity .2s}
+.lb::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:9px;background:rgba(255,255,255,.5)}
+#panel{position:fixed;top:12px;left:12px;width:330px;max-height:calc(100% - 24px);overflow:auto;background:rgba(12,18,25,.92);border:1px solid var(--line);border-radius:10px;padding:12px 14px;backdrop-filter:blur(6px)}
+#panel h1{font-size:17px;margin:0 0 2px;line-height:1.25}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 8px}
+#phase{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#0f161e}
+#phase .n{font-size:12px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+#phase h2{font-size:15.5px;margin:2px 0 4px}
+#phase p{margin:0;font-size:13.5px;color:#d3dce5}
+#phase .st{margin-top:6px;font-size:12.5px;color:var(--mut)}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(760px,calc(100% - 24px));background:rgba(12,18,25,.92);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;gap:8px;align-items:center;backdrop-filter:blur(6px)}
+#bar button,#bar select{min-height:34px;min-width:38px;border:1px solid var(--line);background:#131c26;color:var(--fg);border-radius:6px;cursor:pointer;font:inherit;font-size:14px;padding:0 8px}
+#bar button#play{min-width:46px;border-color:var(--acc)}
+#tl{flex:1;min-width:80px;accent-color:var(--acc)}
+#ticks{position:relative;height:0}
+  .vw{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}.vw button{min-height:34px;border:1px solid var(--line);background:#131c26;color:var(--fg);border-radius:6px;cursor:pointer;font:inherit;font-size:12.5px;padding:2px 4px}
+label.ck{display:flex;align-items:center;gap:8px;min-height:30px;cursor:pointer;font-size:13.5px;margin-top:6px}
+label.ck input{width:16px;height:16px;margin:0}
+.note{color:var(--mut);font-size:12px;margin:8px 0 0}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:14px;pointer-events:none}
+@media (max-width:760px){#panel{width:auto;right:12px;max-height:42%}#panel .sub,#panel .note{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="load">Loading terrain…</div>
+<aside id="panel">
+  <h1>How the San Xoán de Río mast went up</h1>
+  <p class="sub">Step-by-step recreation of how a 110 m guyed mast was usually erected with a gin pole, on the real terrain. Drag to rotate, wheel to zoom; move the bar at the bottom or press ▶.</p>
+  <div id="phase"><div class="n" id="pn"></div><h2 id="ph"></h2><p id="pp"></p><div class="st" id="ps"></div></div>
+  <div class="vw"><button type="button" data-v="near">Close to the work</button><button type="button" data-v="far">Overview</button><button type="button" data-v="base">From the foot</button></div>
+  <label class="ck"><input type="checkbox" id="follow" checked>Camera follows the working height</label>
+  <p class="note">There is no record of how San Xoán was erected: this is the usual procedure of the time. The 3.8 m sections, the gin pole and the temporary guys are assumptions; guy heights, anchors and the mast foot come from the station model.</p>
+</aside>
+<div id="bar">
+  <button id="prev" type="button" title="Previous phase" aria-label="Previous phase">⏮</button>
+  <button id="play" type="button" title="Play" aria-label="Play">▶</button>
+  <button id="next" type="button" title="Next phase" aria-label="Next phase">⏭</button>
+  <input id="tl" type="range" min="0" max="1000" step="0.1" value="0" aria-label="Construction progress">
+  <select id="spd" aria-label="Speed"><option value="0.5">×½</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+const T=await (await fetch('../san-xoan/terrain.json')).json();
+const NG=T.n, HALF=T.half, STEP=2*HALF/(NG-1), DZ=new Float32Array(T.dz.map(v=>v/10)), EX=0.5;
+function hAt(e,n){const fx=(e+HALF)/STEP,fy=(HALF-n)/STEP;const x0=Math.max(0,Math.min(NG-2,Math.floor(fx))),y0=Math.max(0,Math.min(NG-2,Math.floor(fy)));
+  const tx=Math.min(1,Math.max(0,fx-x0)),ty=Math.min(1,Math.max(0,fy-y0));const a=DZ[y0*NG+x0],b=DZ[y0*NG+x0+1],c=DZ[(y0+1)*NG+x0],d=DZ[(y0+1)*NG+x0+1];
+  return ((a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty)*EX;}
+const V=(e,n,y=0)=>new THREE.Vector3(e,hAt(e,n)+y,-n);
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)), sm=x=>{x=cl(x,0,1);return x*x*(3-2*x);};
+
+// ---------- scene
+const cv=$('c');const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xaec3d4);scene.fog=new THREE.Fog(0xaec3d4,1400,4200);
+const cam=new THREE.PerspectiveCamera(45,1,0.3,8000);
+const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.97;ctl.screenSpacePanning=false;
+scene.add(new THREE.HemisphereLight(0xdfe8f0,0x4a4f3a,0.85));const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(-300,500,200);scene.add(sun);
+const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:.05},o));
+const line=(pts,mat)=>new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat);
+
+// detailed terrain and surroundings
+const tl=new THREE.TextureLoader();const t23=tl.load('../san-xoan/t2023.jpg');t23.encoding=THREE.sRGBEncoding;t23.anisotropy=R.capabilities.getMaxAnisotropy();
+{const g=new THREE.BufferGeometry(),pos=new Float32Array(NG*NG*3),uv=new Float32Array(NG*NG*2),idx=[];
+ for(let i=0;i<NG;i++)for(let j=0;j<NG;j++){const k=i*NG+j,e=-HALF+j*STEP,n=HALF-i*STEP;pos[k*3]=e;pos[k*3+1]=DZ[k]*EX;pos[k*3+2]=-n;uv[k*2]=(e+HALF)/(2*HALF);uv[k*2+1]=(n+HALF)/(2*HALF);}
+ for(let i=0;i<NG-1;i++)for(let j=0;j<NG-1;j++){const a=i*NG+j,b=a+1,c=a+NG,d=c+1;idx.push(a,c,b,b,c,d);}
+ g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t23})));}
+{const O=await (await fetch('../san-xoan/outer.json')).json();const n=O.n,hf=O.half,st=2*hf/(n-1);const og=new THREE.BufferGeometry(),op=new Float32Array(n*n*3),ou=new Float32Array(n*n*2),oi=[];
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const k=i*n+j,e=-hf+j*st,nn=hf-i*st;const inner=Math.abs(e)<HALF-5&&Math.abs(nn)<HALF-5;op[k*3]=e;op[k*3+1]=O.dz[k]/10*EX-(inner?6:0.3);op[k*3+2]=-nn;ou[k*2]=(e+hf)/(2*hf);ou[k*2+1]=(nn+hf)/(2*hf);}
+ for(let i=0;i<n-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+1,c=a+n,d=c+1;oi.push(a,c,b,b,c,d);}
+ og.setAttribute('position',new THREE.BufferAttribute(op,3));og.setAttribute('uv',new THREE.BufferAttribute(ou,2));og.setIndex(oi);
+ const tb=tl.load('../san-xoan/tbig.jpg');tb.encoding=THREE.sRGBEncoding;scene.add(new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:tb})));}
+{const sk=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),std(0x4c5a3c,{roughness:1}));sk.rotation.x=-Math.PI/2;sk.position.y=-170;scene.add(sk);}
+
+// ---------- station geometry (as in the San Xoán model)
+const M0=[0.5,-2.3], MECH=[30.5,150.5,270.5], H=110, LEV=[[24,20],[48,40],[72,60],[96,80]], legB=30.5, W=1.4, Rr=W/Math.sqrt(3);
+const zg=hAt(M0[0],M0[1]), z0=zg+2.4, zt=zg+H, LL=zt-z0, NS=28, SL=LL/NS, PST=SL/3, bandH=LL/13.6, TP=3;
+const dir=b=>[Math.sin(b*Math.PI/180),Math.cos(b*Math.PI/180)];
+const RB=[];MECH.forEach((b,i)=>{const sp=((MECH[(i+1)%3]-b)+360)%360;RB.push(b+sp/3,b+2*sp/3);});
+const conc=std(0xbab6ad), insMat=std(0x6b3d24,{roughness:.4}), anchorMat=std(0x8f8d86), white=std(0xe9e6dc), slate=std(0x3a3f44,{roughness:.8});
+const gMat=new THREE.LineBasicMaterial({color:0x5f6b77}), radMat=new THREE.LineBasicMaterial({color:0xb7741f}), halMat=new THREE.LineBasicMaterial({color:0x7d858c}), tmpMat=new THREE.LineBasicMaterial({color:0xd0d6dc,transparent:true,opacity:.75}), ropeMat=new THREE.LineBasicMaterial({color:0xf2e9c9}), sightMat=new THREE.LineBasicMaterial({color:0xffb000,transparent:true,opacity:.55});
+
+// setting-out stakes and anchors
+const anchors=[], stakes=[];const stakeMat=std(0xff7a1a);
+function addAnchor(e,n){const m=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.8,1.4),anchorMat);const p=V(e,n,0.3);m.position.copy(p);m.userData.y=p.y;scene.add(m);anchors.push(m);
+  const s=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.4,6),stakeMat);s.position.copy(V(e,n,0.7));scene.add(s);stakes.push(s);}
+MECH.forEach(b=>{const [dx,dy]=dir(b);LEV.forEach(([h,d])=>addAnchor(M0[0]+dx*d,M0[1]+dy*d));});
+RB.forEach(b=>{const [dx,dy]=dir(b);addAnchor(M0[0]+dx*90,M0[1]+dy*90);});
+{const s=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.4,6),stakeMat);s.position.copy(V(M0[0],M0[1],0.7));scene.add(s);stakes.push(s);}
+
+// ground system: drawn from the centre outwards
+const radG=new THREE.BufferGeometry();{const pts=[];for(let s=0;s<9;s++)for(let i=0;i<88;i++){const [dx,dy]=dir(i*360/88);pts.push(V(M0[0]+dx*s*10,M0[1]+dy*s*10,0.12),V(M0[0]+dx*(s+1)*10,M0[1]+dy*(s+1)*10,0.12));}radG.setFromPoints(pts);}
+const radials=new THREE.LineSegments(radG,new THREE.LineBasicMaterial({color:0xd8902f}));scene.add(radials);
+
+// tuning hut (white walls, slate pitched roof) and the wall round the mast
+const at=(e,n,b,u,v)=>{const r=b*Math.PI/180;return [e+Math.cos(r)*u+Math.sin(r)*v, n-Math.sin(r)*u+Math.cos(r)*v];};
+const AX=333;const hut=new THREE.Group();const hutW=new THREE.Group(),hutR=new THREE.Group();hut.add(hutW,hutR);
+{const [be,bn]=at(M0[0],M0[1],AX,0.4,6.2);hut.position.copy(V(be,bn,0));hut.rotation.y=-AX*Math.PI/180;const w=6.8,l=6.6,h=3.6,rise=2.0;
+ const wl=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),white);wl.position.y=h/2;hutW.add(wl);
+ const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(0,rise);s.lineTo(-w/2,0);const gg=new THREE.ExtrudeGeometry(s,{depth:l,bevelEnabled:false});gg.translate(0,h,-l/2);hutR.add(new THREE.Mesh(gg,white));
+ const sl=Math.hypot(w/2,rise)+0.35,an=Math.atan2(rise,w/2);[-1,1].forEach(sd=>{const r=new THREE.Mesh(new THREE.BoxGeometry(sl,0.14,l+0.5),slate);r.position.set(sd*(w/4+0.06),h+rise/2+0.05,0);r.rotation.z=-sd*an;hutR.add(r);});
+ const bu=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.12,20),std(0x2b2e31));bu.rotation.x=Math.PI/2;bu.position.set(0,h+0.9,-l/2-0.06);hutR.add(bu);}
+scene.add(hut);
+const pen=new THREE.Group();{const [ce,cn]=at(M0[0],M0[1],AX,0,0.5);const b=AX*Math.PI/180,ax=[Math.sin(b),Math.cos(b)],px=[Math.cos(b),-Math.sin(b)],wm=std(0xbdb8ac,{roughness:.9});
+ [[0,3.2,7.6,0.3],[0,-3.2,7.6,0.3],[3.8,0,0.3,6.4],[-3.8,0,0.3,6.4]].forEach(([u,v,ww,ll])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(ww,1.4,ll),wm);m.position.copy(V(ce+px[0]*u+ax[0]*v,cn+px[1]*u+ax[1]*v,0.7));m.rotation.y=-b;pen.add(m);});}
+scene.add(pen);
+const feed=line([V(...at(...at(M0[0],M0[1],AX,0.4,6.2),AX,0,-3.36),4.5),new THREE.Vector3(M0[0],zg+2.6,-M0[1])],new THREE.LineBasicMaterial({color:0xffd34d}));scene.add(feed);
+
+// insulated foot: footing, pedestal, ribbed insulator and bell
+const base=new THREE.Group();const footPieces=[];
+{const e=M0[0],n=-M0[1];const add=(m,y)=>{m.position.set(e,y,n);base.add(m);footPieces.push(m);};
+ add(new THREE.Mesh(new THREE.BoxGeometry(2.0,0.35,2.0),conc),zg+0.17);
+ add(new THREE.Mesh(new THREE.BoxGeometry(1.3,1.3,1.3),std(0x6f6c66,{roughness:.8})),zg+0.65);
+ const ins=new THREE.Group();ins.add(new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.26,1.0,16),insMat));for(let k=0;k<7;k++){const d=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.05,18),insMat);d.position.y=-0.42+k*0.12;ins.add(d);}add(ins,zg+1.8);
+ add(new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.8,0.8,20,1,true),std(0xc8442e,{roughness:.6,side:THREE.DoubleSide})),zg+2.55);}
+scene.add(base);
+
+// mast: one set of members per section, built in its final place
+const leg=(k,z)=>{const r=z<z0+TP?Rr*cl((z-z0)/TP,0.02,1):Rr;const a=(legB+k*120)*Math.PI/180;return new THREE.Vector3(M0[0]+Math.sin(a)*r,z,M0[1]*-1-Math.cos(a)*r);};
+const barGeo=new THREE.CylinderGeometry(1,1,1,5);barGeo.translate(0,0.5,0);const barMat=new THREE.MeshStandardMaterial({roughness:.6,metalness:.2});
+const sections=[];
+for(let s=0;s<NS;s++){const segs=[];for(let p=0;p<3;p++){const za=z0+(s*3+p)*PST,zb=za+PST;const xb=za>=z0+13*bandH-0.01;
+  for(let k=0;k<3;k++){segs.push([leg(k,za),leg(k,zb),0.075]);segs.push([leg(k,zb),leg((k+1)%3,zb),0.035]);segs.push([leg(k,za),leg((k+1)%3,zb),0.035]);if(xb)segs.push([leg((k+1)%3,za),leg(k,zb),0.035]);}}
+  const im=new THREE.InstancedMesh(barGeo,barMat,segs.length);const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),col=new THREE.Color(),Y=new THREE.Vector3(0,1,0);
+  segs.forEach(([a,b,r],i)=>{const d=b.clone().sub(a);const L=d.length();q.setFromUnitVectors(Y,d.normalize());sc.set(r,L,r);m4.compose(a,q,sc);im.setMatrixAt(i,m4);const bi=Math.floor(((a.y+b.y)/2-z0)/bandH);col.set(bi%2?0xf4f2ec:0xd9452b);im.setColorAt(i,col);});
+  im.visible=false;scene.add(im);sections.push(im);}
+const topV=new THREE.Vector3(M0[0],zt,-M0[1]);
+// cap plate, top pole and lights
+const crown=new THREE.Group();{const cap=new THREE.Mesh(new THREE.CylinderGeometry(Rr+0.08,Rr+0.08,0.12,3),std(0xf4f2ec));cap.rotation.y=(180-legB)*Math.PI/180;cap.position.set(M0[0],zt+0.06,-M0[1]);crown.add(cap);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,3.2,8),std(0xf4f2ec));pole.position.set(M0[0],zt+1.7,-M0[1]);crown.add(pole);}
+scene.add(crown);
+const lampMat=new THREE.MeshBasicMaterial({color:0x7a2a24});const lamps=new THREE.Group();
+{const l=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.45,10),lampMat);l.position.set(M0[0],zt+2.55,-M0[1]);lamps.add(l);
+ [-1,1].forEach(sd=>{const a=(legB+90)*Math.PI/180;const b=new THREE.Mesh(new THREE.SphereGeometry(0.4,10,8),lampMat);b.position.set(M0[0]+Math.sin(a)*sd*(Rr+0.35),zg+59,-M0[1]-Math.cos(a)*sd*(Rr+0.35));lamps.add(b);});}
+scene.add(lamps);
+
+// wires with variable sag (updated as they are tensioned)
+const sagPt=(a,b,s,t)=>a.clone().lerp(b,t).add(new THREE.Vector3(0,-4*s*t*(1-t),0));
+function makeWire(mat,n=24){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((n+1)*3),3));const l=new THREE.Line(g,mat);l.frustumCulled=false;l.userData.n=n;scene.add(l);return l;}
+function setWire(w,a,b,s,t0=0,t1=1,grow=1){const n=w.userData.n,arr=w.geometry.attributes.position.array;for(let i=0;i<=n;i++){const p=sagPt(a,b,s,t0+(t1-t0)*i/n*grow);arr[i*3]=p.x;arr[i*3+1]=p.y;arr[i*3+2]=p.z;}w.geometry.attributes.position.needsUpdate=true;}
+const insGeo=new THREE.CylinderGeometry(0.16,0.16,1.4,8);
+function makeIns(len=1.4,r=0.16){const m=new THREE.Mesh(len===1.4?insGeo:new THREE.CylinderGeometry(r,r,len,8),insMat);scene.add(m);return m;}
+function placeIns(m,a,b,s,t){const p=sagPt(a,b,s,t),d=sagPt(a,b,s,Math.min(1,t+0.01)).sub(sagPt(a,b,s,Math.max(0,t-0.01))).normalize();m.position.copy(p);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);}
+const guys=[];// structural guys
+MECH.forEach(b=>{const [dx,dy]=dir(b);LEV.forEach(([h,d],li)=>{const A=new THREE.Vector3(M0[0],zg+h,-M0[1]),E=V(M0[0]+dx*d,M0[1]+dy*d,0.6),L=A.distanceTo(E);
+  guys.push({li,A,E,L,w:makeWire(gMat),ins:[2/L,0.36,0.66,1-4/L].map(()=>makeIns()),fs:[2/L,0.36,0.66,1-4/L]});});});
+const rads=RB.map(b=>{const [dx,dy]=dir(b);const E=V(M0[0]+dx*90,M0[1]+dy*90,0.6),L=topV.distanceTo(E);
+  return {E,L,dx,dy,wc:makeWire(radMat),wh:makeWire(halMat),ins:makeIns(1.6,0.22),wu:makeWire(radMat,30)};});
+const temps=MECH.map(()=>makeWire(tmpMat,2));
+
+// gin pole, winch, hoist rope and theodolites
+const PL=13, gpa=(legB+60)*Math.PI/180, gpOff=[Math.sin(gpa)*(Rr+0.35),-Math.cos(gpa)*(Rr+0.35)];
+const gin=new THREE.Group();{const gm=std(0xb9c0c6,{metalness:.3,roughness:.5});const shaft=new THREE.Mesh(new THREE.BoxGeometry(0.35,PL,0.35),gm);shaft.position.y=PL/2;gin.add(shaft);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.25,0.25),gm);head.position.set(0,PL,0);gin.add(head);}
+scene.add(gin);
+const wa=(legB+60+180)*Math.PI/180;const WP=V(M0[0]+Math.sin(wa)*-26,M0[1]+Math.cos(wa)*-26,0);
+const winch=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.4,1.6),std(0x8a6d2c));winch.position.copy(WP).add(new THREE.Vector3(0,0.7,0));scene.add(winch);
+const rope=makeWire(ropeMat,4);
+const theo=[200,290].map(b=>{const [dx,dy]=dir(b);const p=V(M0[0]+dx*130,M0[1]+dy*130,0);const g=new THREE.Group();g.position.copy(p);
+  const tm=std(0xe0c040);[0,120,240].forEach(a=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.6,5),std(0x7a6a50));l.position.set(Math.sin(a*Math.PI/180)*0.35,0.75,Math.cos(a*Math.PI/180)*0.35);l.rotation.z=Math.sin(a*Math.PI/180)*0.25;l.rotation.x=-Math.cos(a*Math.PI/180)*0.25;g.add(l);});
+  const head=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.35,0.3),tm);head.position.y=1.65;g.add(head);scene.add(g);return {g,p:p.clone().add(new THREE.Vector3(0,1.7,0)),w:makeWire(sightMat,1)};});
+
+// ---------- labels
+const LBL=[['Gin pole',()=>gin.position.clone().add(new THREE.Vector3(0,PL+1.5,0)),()=>gin.visible],['Winch',()=>WP.clone().add(new THREE.Vector3(0,2,0)),()=>winch.visible],
+  ['Theodolite',()=>theo[0].p.clone().add(new THREE.Vector3(0,1,0)),()=>theo[0].g.visible],['Theodolite',()=>theo[1].p.clone().add(new THREE.Vector3(0,1,0)),()=>theo[1].g.visible],
+  ['Tuning hut',()=>hut.position.clone().add(new THREE.Vector3(0,7,0)),()=>hut.visible]];
+const lbEls=LBL.map(([t])=>{const d=document.createElement('div');d.className='lb';d.textContent=t;$('labels').appendChild(d);return d;});
+
+// ---------- phases
+const S0=260,S1=820;
+const PH=[
+ [0,40,'Setting out','With a tacheometer, stakes mark the mast centre and the anchors: 3 directions of structural guys with 4 anchors each (at 20, 40, 60 and 80 m) and 6 top-loading guys at 90 m.'],
+ [40,100,'Foundations','A concrete footing for the pedestal and a buried block for each of the 18 anchors, with its rods for the turnbuckle.'],
+ [100,170,'Ground system','88 copper radials 90 m long, buried a few centimetres deep and joined in a ring at the mast foot. It goes in before any wires are strung overhead.'],
+ [170,220,'Hut and enclosure','The tuning hut, which will hold the coil, and the low block wall round the mast.'],
+ [220,S0,'Insulated foot','Pedestal, ribbed porcelain insulator and red bell. The mast ends in a point and rests only on the insulator, so the first sections need temporary guys.'],
+ [S0,S1,'Section by section','The gin pole, clamped to the side of the mast, sticks out above the top. The winch lifts each painted section, the riggers bolt it on and the gin pole climbs onto the new section. Temporary guys hold the part that does not have its own yet.'],
+ [S1,880,'Top and top-loading guys','Cap plate, short pole with the obstruction light and the 6 top-loading guys from the top to the 90 m anchors.'],
+ [880,925,'Umbrella','From each top-loading guy a wire hangs down to the mast at the 72 m guy level, in the red band. It is slack and hangs in a parabola.'],
+ [925,965,'Gin pole down','The gin pole is lowered down the side of the mast to the ground and taken away with the winch.'],
+ [965,1000.1,'Connection and tuning','The feed from the hut bushing to the mast foot, and the lights on. What remains is tuning the coil and testing transmission with the slave stations.']];
+const phaseOf=t=>PH.findIndex(p=>t>=p[0]&&t<p[1]);
+const f=(t,a,b)=>cl((t-a)/(b-a),0,1);
+
+// erection schedule: one step per section and a pause to hang and tension each guy level
+const SEQ=[];for(let k=0;k<NS;k++){SEQ.push({sec:k,d:1});LEV.forEach(([h],li)=>{if(Math.ceil((zg+h-z0)/SL)===k+1)SEQ.push({ten:li,d:1.6});});}
+const SU=SEQ.reduce((a,x)=>a+x.d,0);
+function sched(t){const r={placed:0,cur:-1,u:0,lev:LEV.map(()=>-1)};if(t<S0)return r;if(t>=S1){r.placed=NS;r.lev=LEV.map(()=>1);return r;}
+  let x=(t-S0)/(S1-S0)*SU;for(const it of SEQ){const u=Math.min(1,x/it.d);if(it.sec!==undefined){if(u>=1)r.placed=it.sec+1;else{r.cur=it.sec;r.u=u;return r;}}else{if(u>=1)r.lev[it.ten]=1;else{r.lev[it.ten]=sm(u);return r;}}x-=it.d;}return r;}
+const topAt=placed=>placed<=0?z0:z0+placed*SL;
+
+let lastT=-1;
+function update(t){
+  const pi=phaseOf(t);
+  stakes.forEach(s=>s.visible=t<100);
+  anchors.forEach(a=>{const k=f(t,40,95);a.visible=k>0;a.scale.y=Math.max(0.01,k);a.position.y=a.userData.y-0.4*(1-k);});
+  const rk=f(t,100,165);radials.visible=rk>0;radG.setDrawRange(0,Math.floor(rk*9)*88*2+Math.round((rk*9%1)*88)*2);
+  const hk=f(t,170,215);hut.visible=hk>0;hutW.scale.y=Math.max(0.01,Math.min(1,hk*1.25));hutR.visible=hk>=0.95;pen.visible=hk>0.3;pen.scale.y=Math.max(0.01,f(t,180,210));
+  footPieces.forEach((m,i)=>m.visible=t>=222+i*9);
+  const ms=sched(t);sections.forEach((s,i)=>{s.visible=i<ms.placed;s.position.set(0,0,0);});
+  // section being hoisted
+  let workY=topAt(ms.placed);
+  if(ms.cur>=0){const s=sections[ms.cur];s.visible=true;const u=ms.u;const climb=f(u,0,0.15),lift=f(u,0.15,0.75),seat=f(u,0.75,1);
+    const zf=z0+ms.cur*SL;const groundY=zg+0.6;const dy=(groundY-zf)*(1-sm(lift))+(1.2*(1-seat))*sm(lift);const lat=6*(1-sm(lift));
+    s.position.set(lat*Math.sin(gpa),dy,-lat*Math.cos(gpa));if(seat>=1)s.position.set(0,0,0);
+    const top=topAt(ms.placed);const gpBaseT=Math.max(zg,top-6), gpBasePrev=Math.max(zg,topAt(ms.placed-1)-6);const gb=gpBasePrev+(gpBaseT-gpBasePrev)*sm(climb);
+    gin.visible=true;gin.position.set(M0[0]+gpOff[0],gb,-M0[1]+gpOff[1]);
+    const hook=new THREE.Vector3(M0[0]+lat*Math.sin(gpa),zf+SL+dy+0.3,-M0[1]-lat*Math.cos(gpa));const head=gin.position.clone().add(new THREE.Vector3(0,PL,0));
+    rope.visible=true;const arr=rope.geometry.attributes.position.array;[WP.clone().add(new THREE.Vector3(0,1,0)),new THREE.Vector3(gin.position.x,gin.position.y+0.3,gin.position.z),head,hook,hook].forEach((p,i)=>{arr[i*3]=p.x;arr[i*3+1]=p.y;arr[i*3+2]=p.z;});rope.geometry.attributes.position.needsUpdate=true;
+    workY=Math.max(workY,zf+SL+dy);
+  }else{rope.visible=false;
+    if(t>=S0&&t<S1){gin.visible=true;gin.position.set(M0[0]+gpOff[0],Math.max(zg,topAt(ms.placed)-6),-M0[1]+gpOff[1]);}
+    else if(t>=S1&&t<965){const down=f(t,925,962);gin.visible=down<1;const gb0=Math.max(zg,zt-6);gin.position.set(M0[0]+gpOff[0],gb0+(zg-gb0)*sm(down),-M0[1]+gpOff[1]);}else gin.visible=false;}
+  winch.visible=t>=S0-10&&t<968;
+  // temporary guys: from the free top to the anchors of the next level
+  const top=topAt(ms.placed);let nextLi=ms.lev.findIndex(v=>v<1);
+  const tempOn=ms.placed>=2&&t<S1&&nextLi>=0&&top>zg+8;
+  temps.forEach((w,i)=>{w.visible=tempOn;if(tempOn){const [dx,dy]=dir(MECH[i]+12);const d=Math.min(80,LEV[nextLi][1]+10);setWire(w,new THREE.Vector3(M0[0],top-0.5,-M0[1]),V(M0[0]+dx*d,M0[1]+dy*d,0.6),0);}});
+  // permanent guys and their tensioning
+  let tensing=-1;
+  guys.forEach(g=>{const s=ms.lev[g.li];const on=s>=0;g.w.visible=on;g.ins.forEach(m=>m.visible=on);if(!on)return;if(s<1)tensing=g.li;const sg=(0.06*(1-s)+0.008*s)*g.L;setWire(g.w,g.A,g.E,sg);g.ins.forEach((m,i)=>placeIns(m,g.A,g.E,sg,g.fs[i]));});
+  // theodolites while the guys are tensioned
+  const theoOn=t>=S0&&t<S1+40;theo.forEach(o=>{o.g.visible=theoOn;o.w.visible=theoOn&&tensing>=0;if(o.w.visible){setWire(o.w,o.p,new THREE.Vector3(M0[0],zg+LEV[tensing][0],-M0[1]),0);}});
+  // top and top-loading guys
+  crown.visible=t>=S1+3;
+  const rk2=f(t,S1+8,S1+40),rt=f(t,S1+30,878);
+  rads.forEach(r=>{const on=rk2>0;r.wc.visible=r.wh.visible=r.ins.visible=on;if(!on){r.wu.visible=false;return;}const sg=(0.08*(1-sm(rt))+0.015*sm(rt))*r.L;
+    setWire(r.wc,topV,r.E,sg,0,65/r.L,rk2);setWire(r.wh,topV,r.E,sg,65/r.L,1,rk2);r.wh.visible=rk2>=0.65;placeIns(r.ins,topV,r.E,sg,65/r.L);r.ins.visible=rk2>=0.6;
+    const uk=f(t,882,922);r.wu.visible=uk>0;if(uk>0){const Ts=sagPt(topV,r.E,sg,50/r.L),N=new THREE.Vector3(M0[0]+r.dx*0.9,zg+72,-(M0[1]+r.dy*0.9));setWire(r.wu,Ts,N,0.2*Ts.distanceTo(N),0,1,uk);}});
+  lamps.visible=t>=S1+3;lampMat.color.set(t>=975?0xff2a1a:0x7a2a24);
+  feed.visible=t>=968;
+  // phase text
+  const p=PH[Math.max(0,pi)];$('pn').textContent=`Phase ${Math.max(0,pi)+1} of ${PH.length}`;$('ph').textContent=p[2];
+  let pp=p[3],st='';
+  if(pi===5){const k=ms.cur>=0?ms.cur+1:ms.placed;st=`Section ${k} of ${NS} · top ${Math.round(top-zg)} m above ground`;
+    if(tensing>=0){pp=`${LEV[tensing][0]} m guys: hung with their insulators and tensioned a little at a time in all three directions, while two theodolites 90° apart check that the mast stays plumb. The gin pole does not climb again until they are done.`;}}
+  $('pp').textContent=pp;$('ps').textContent=st;
+  return workY;
+}
+
+// ---------- playback
+let t=0,playing=false,last=performance.now();const tlEl=$('tl');
+const setPlay=v=>{playing=v;$('play').textContent=v?'⏸':'▶';$('play').setAttribute('aria-label',v?'Pause':'Play');$('play').title=v?'Pause':'Play';};
+$('play').onclick=()=>{if(!playing&&t>=1000)t=0;setPlay(!playing);};
+tlEl.oninput=()=>{t=+tlEl.value;};
+const jump=d=>{let i=phaseOf(Math.min(999.9,t));if(i<0)i=0;i=cl(i+d,0,PH.length-1);t=PH[i][0]+0.01;tlEl.value=t;};
+$('prev').onclick=()=>{const i=phaseOf(Math.min(999.9,t));if(t-PH[Math.max(0,i)][0]>3)t=PH[Math.max(0,i)][0]+0.01,tlEl.value=t;else jump(-1);};
+$('next').onclick=()=>jump(1);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;if(e.code==='Space'){e.preventDefault();$('play').click();}});
+// speed: ×1 is about 4 minutes for the whole job, slower while hoisting
+const rate=tt=>tt>=S0&&tt<S1?3.4:8;
+
+// camera
+cam.position.set(-48,zg+22,52);ctl.target.set(M0[0],zg+12,-M0[1]);
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();$('load').style.display='none';
+const tmp=new THREE.Vector3();let followY=30;
+function loop(now){const dt=Math.min(0.1,(now-last)/1000);last=now;
+  if(playing){t=Math.min(1000,t+dt*rate(t)*(+$('spd').value));tlEl.value=t;if(t>=1000)setPlay(false);}
+  const workY=update(t);
+  if($('follow').checked){const want=cl(t<S0?6:(t<S1?workY-zg-6:55),6,90)+zg;const d=(want-followY)*Math.min(1,dt*1.5);followY+=d;ctl.target.y+=d;cam.position.y+=d;}
+  ctl.update();const gh=hAt(cam.position.x,-cam.position.z)+1.2;if(cam.position.y<gh)cam.position.y=gh;
+  const W_=innerWidth,H_=innerHeight;LBL.forEach(([,fp,vis],i)=>{const el=lbEls[i];if(!vis()){el.style.display='none';return;}tmp.copy(fp()).project(cam);if(tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1){el.style.display='none';return;}el.style.display='block';el.style.left=(tmp.x+1)/2*W_+'px';el.style.top=((1-tmp.y)/2*H_-8)+'px';});
+  R.render(scene,cam);requestAnimationFrame(loop);}
+followY=ctl.target.y;
+let lastWork=zg+10;
+document.querySelectorAll('.vw button').forEach(b=>b.onclick=()=>{const y=ctl.target.y;const v=b.dataset.v;
+  if(v==='near'){cam.position.set(M0[0]-26,y+6,-M0[1]+30);ctl.target.set(M0[0],y,-M0[1]);}
+  else if(v==='far'){cam.position.set(M0[0]-170,zg+70,-M0[1]+190);ctl.target.set(M0[0],y,-M0[1]);}
+  else {cam.position.set(M0[0]-9,zg+1.7,-M0[1]+11);ctl.target.set(M0[0],y,-M0[1]);}});
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
